@@ -1,0 +1,2929 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b0a09">
+<title>现实Online</title>
+<style>
+  :root {
+    --bg:       #0b0a09;
+    --surface:  #12110e;
+    --border:   #1c1915;
+    --text:     #b0a088;
+    --text-dim: #675e4e;
+    --text-off: #3a342b;
+    --number:   #9b8a64;
+    --accent:   #d4c3a3;
+    /* 景深层次 */
+    --shadow-sm: 0 1px 0 rgba(0,0,0,0.4);
+    --shadow-md: 0 4px 24px rgba(0,0,0,0.5);
+    --shadow-lg: 0 16px 48px rgba(0,0,0,0.65);
+    --glow-subtle: 0 0 1px rgba(212,195,163,0.08);
+    --glow-accent: 0 0 20px rgba(212,195,163,0.15);
+    /* 动效曲线 */
+    --ease-in-out: cubic-bezier(0.25,0.46,0.45,0.94);
+    --ease-out-back: cubic-bezier(0.34,1.56,0.64,1);
+    --ease-spring: cubic-bezier(0.34,1.3,0.64,1);
+    /* 安全区 */
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    width: 100%; margin: 0; padding: 0;
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: "Songti SC","STSongti-SC","STSong","Noto Serif SC","SimSun","Source Han Serif SC",serif;
+    min-height: 100vh;
+    min-height: 100dvh;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    -webkit-font-smoothing: antialiased;
+    -webkit-user-select: none; user-select: none;
+    touch-action: manipulation;
+    overflow-x: hidden;
+  }
+
+  /* 环境粒子层 */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background:
+      radial-gradient(1px 1px at 20% 30%, rgba(212,195,163,0.15), transparent),
+      radial-gradient(1px 1px at 60% 70%, rgba(212,195,163,0.10), transparent),
+      radial-gradient(1px 1px at 80% 20%, rgba(212,195,163,0.12), transparent),
+      radial-gradient(1.5px 1.5px at 40% 60%, rgba(212,195,163,0.08), transparent),
+      radial-gradient(1px 1px at 70% 85%, rgba(212,195,163,0.10), transparent);
+    animation: ambient-drift 20s linear infinite;
+  }
+  @keyframes ambient-drift {
+    0%   { transform: translate(0,0); }
+    25%  { transform: translate(2px,-1px); }
+    50%  { transform: translate(0,-2px); }
+    75%  { transform: translate(-2px,-1px); }
+    100% { transform: translate(0,0); }
+  }
+
+  .tablet {
+    width: 100%; min-height: 100vh; min-height: 100dvh; margin: 0;
+    padding: 3rem 4rem 3rem;
+    padding-bottom: calc(3rem + var(--safe-bottom));
+    border: 1px solid var(--border);
+    background: var(--surface);
+    display: flex; flex-direction: column;
+    opacity: 0;
+    position: relative; z-index: 1;
+    box-shadow: inset 0 0 80px rgba(0,0,0,0.25);
+  }
+  /* tablet 边缘微光 */
+  .tablet::before {
+    content: '';
+    position: absolute; inset: -1px; pointer-events: none; z-index: -1;
+    border-radius: inherit;
+    background: linear-gradient(180deg, rgba(212,195,163,0.04) 0%, transparent 40%, transparent 60%, rgba(212,195,163,0.04) 100%);
+    opacity: 0.6;
+  }
+
+  /* ── 页面切换 ── */
+  .page { display: flex; flex-direction: column; flex: 1; }
+  .page.hidden { display: none; }
+
+  /* ── 顶部入境欢迎区 ── */
+  .brand-wrapper {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    margin-bottom: 3rem; opacity: 0; user-select: none;
+  }
+  .brand-left { display: flex; flex-direction: column; gap: 0.4rem; }
+  .brand { font-size: 0.75rem; letter-spacing: 0.5em; color: var(--text-off); }
+  .greeting {
+    font-size: 0.72rem; letter-spacing: 0.18em; color: var(--text-dim);
+    transition: opacity 0.6s;
+  }
+  .signin-status {
+    font-size: 0.7rem; letter-spacing: 0.15em; color: var(--text-dim);
+    border: 1px dashed var(--border); padding: 0.3rem 0.7rem;
+    cursor: pointer; transition: all 0.35s var(--ease-in-out);
+    min-height: 44px; display: flex; align-items: center;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .signin-status:hover { border-color: var(--text-dim); color: var(--text); }
+  .signin-status:active { transform: scale(0.96); }
+
+  /* ── 今日意图区 ── */
+  .intent-zone {
+    text-align: center; margin-bottom: 1.5rem;
+    opacity: 0;
+  }
+  .intent-display {
+    font-size: 0.82rem; letter-spacing: 0.2em; color: var(--text-dim);
+    border: 1px dashed var(--border); padding: 0.6rem 1.5rem;
+    display: inline-block; cursor: pointer; transition: all 0.35s var(--ease-in-out);
+    position: relative;
+    min-height: 44px; display: inline-flex; align-items: center;
+  }
+  .intent-display:hover { border-color: var(--text-dim); color: var(--text); transform: translateY(-1px); }
+  .intent-display:active { transform: scale(0.97); }
+  .intent-display.done {
+    color: var(--text-off); text-decoration: line-through;
+    border-style: solid; border-color: var(--border);
+  }
+  .intent-done-btn {
+    background: transparent; border: none; color: var(--text-off);
+    font-family: inherit; font-size: 0.62rem; letter-spacing: 0.2em;
+    cursor: pointer; margin-left: 1rem; transition: color 0.25s;
+    vertical-align: middle; min-height: 32px;
+  }
+  .intent-done-btn:hover { color: var(--text-dim); }
+  .intent-done-btn:active { transform: scale(0.9); }
+
+  /* ── 角色档案 ── */
+  .profile { text-align: center; }
+  .name {
+    font-size: 4rem; font-weight: 400;
+    letter-spacing: 0.28em; color: var(--text);
+    margin-bottom: 0.8rem; line-height: 1.15;
+    text-indent: 0.28em; opacity: 0; cursor: pointer;
+    transition: color 0.4s, transform 0.3s var(--ease-in-out);
+    display: inline-block;
+    max-width: 100%;
+    word-break: break-all;
+    overflow-wrap: break-word;
+  }
+  .name:hover {
+    color: #c8b898;
+    text-shadow: 0 0 24px rgba(200,184,152,0.15);
+  }
+  .realm-row { display: flex; align-items: center; justify-content: center; gap: 1rem; }
+  .realm {
+    display: inline-block; font-size: 0.78rem;
+    letter-spacing: 0.32em; color: var(--text-dim);
+    border: 1px solid var(--border);
+    padding: 0.18em 1.6em; user-select: none; opacity: 0;
+    transition: border-color 0.4s, color 0.4s, box-shadow 0.4s;
+  }
+  .realm:hover { box-shadow: var(--glow-subtle); }
+  .realm-motto {
+    font-size: 0.65rem; letter-spacing: 0.15em; color: var(--text-off);
+    opacity: 0; font-style: italic; transition: opacity 0.5s, color 0.5s;
+  }
+
+  /* ── 分隔线 ── */
+  .divider {
+    display: flex; align-items: center; gap: 1.5rem;
+    margin: 2.5rem 0; color: var(--text-off);
+    user-select: none; opacity: 0;
+  }
+  .divider::before, .divider::after {
+    content: ''; flex: 1; height: 1px; background: var(--border);
+    transition: background 0.6s;
+  }
+  .divider:hover::before, .divider:hover::after { background: var(--text-off); }
+  .divider span {
+    font-size: 0.3rem; line-height: 1;
+    transition: color 0.6s, transform 0.6s;
+  }
+  .divider:hover span { color: var(--text-dim); transform: scale(1.4); }
+
+  /* ── 四属性 ── */
+  .attrs {
+    display: grid;
+    grid-template-columns: repeat(4,1fr);
+    gap: 1.5rem;
+    perspective: 1200px;
+  }
+  .attr-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    padding: 1.6rem 0.75rem 1.5rem;
+    text-align: center;
+    opacity: 0;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transform-style: preserve-3d;
+    transition: border-color 0.35s var(--ease-in-out), box-shadow 0.35s var(--ease-in-out), transform 0.1s var(--ease-in-out);
+  }
+  .attr-card:hover {
+    box-shadow: var(--shadow-lg);
+    border-color: var(--text-dim);
+    transform: translateY(-1px);
+  }
+  .attr-card:active {
+    transform: scale(0.97);
+    transition: transform 0.08s var(--ease-in-out);
+    box-shadow: var(--shadow-sm);
+  }
+  .attr-card > span,
+  .attr-card > .attr-bar { transform: translateZ(35px); display: block; }
+  .attr-card::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(circle 80px at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(212,195,163,0.08), transparent 100%);
+    opacity: 0; pointer-events: none; transition: opacity 0.4s var(--ease-in-out);
+  }
+  .attr-card:hover::after { opacity: 1; }
+  .attr-label { font-size: 0.68rem; letter-spacing: 0.35em; color: var(--text-dim); margin-bottom: 0.5rem; }
+  .attr-value {
+    font-size: 2.4rem; font-weight: 400; color: var(--text); line-height: 1; margin-bottom: 0.3rem;
+    transition: color 0.3s;
+  }
+  .attr-card:hover .attr-value { color: var(--accent); }
+  .attr-hint { font-size: 0.55rem; letter-spacing: 0.2em; color: var(--text-off); margin-bottom: 0.1rem; }
+  .attr-bar { margin-top: 0.9rem; height: 2px; background: var(--border); overflow: hidden; }
+  .attr-bar-fill { height: 100%; background: var(--text-dim); width: 0%; transition: width 0.6s var(--ease-in-out); }
+
+  /* ── 主页底部区 ── */
+  .home-bottom { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 1rem; padding: 2rem 0 1rem; }
+  .memory-banner {
+    width: 100%; border: 1px solid var(--border); background: var(--bg);
+    padding: 1rem 1.4rem; display: none; cursor: pointer;
+    transition: border-color 0.3s; position: relative;
+  }
+  .memory-banner:hover { border-color: var(--text-dim); }
+  .memory-banner.visible { display: block; }
+  .memory-banner-label { font-size: 0.58rem; letter-spacing: 0.35em; color: var(--text-off); margin-bottom: 0.4rem; padding-right: 2.5rem; }
+  .memory-banner-text { font-size: 0.78rem; letter-spacing: 0.1em; color: var(--text-dim); line-height: 1.7; padding-right: 2.5rem; }
+  .memory-banner-date { font-size: 0.58rem; color: var(--text-off); margin-top: 0.3rem; letter-spacing: 0.1em; padding-right: 2.5rem; }
+  .memory-refresh {
+    position: absolute; right: 1rem; top: 50%; transform: translateY(-50%);
+    background: transparent; border: none; color: var(--text-off);
+    font-family: inherit; font-size: 0.65rem; cursor: pointer;
+    letter-spacing: 0.2em; transition: color 0.25s;
+    min-height: 40px; min-width: 40px;
+  }
+  .memory-refresh:hover { color: var(--text-dim); }
+  .memory-refresh:active { transform: translateY(-50%) scale(0.9); }
+  .btn-reset-all {
+    background: transparent; border: none; color: var(--text-off);
+    font-size: 0.65rem; letter-spacing: 0.4em; cursor: pointer;
+    transition: color 0.3s, opacity 0.3s; text-indent: 0.4em; opacity: 0.5;
+    min-height: 44px;
+  }
+  .btn-reset-all:hover { color: #7a3a2a; opacity: 1; }
+  .btn-reset-all:active { transform: scale(0.95); }
+
+  /* ── 底部导航 ── */
+  .nav {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 0.25rem 0;
+    padding-bottom: calc(0.25rem + var(--safe-bottom));
+    position: relative;
+  }
+  .nav-item {
+    font-size: 0.85rem; letter-spacing: 0.12em;
+    color: var(--text-off); cursor: pointer;
+    user-select: none; opacity: 0;
+    transition: color 0.35s var(--ease-in-out);
+    padding: 0.65rem 0.5rem;
+    position: relative;
+    min-width: 44px; min-height: 44px;
+    display: flex; align-items: center; justify-content: center;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .nav-item::after {
+    content: '';
+    position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%) scaleX(0);
+    width: calc(100% - 1rem); height: 1px;
+    background: var(--accent);
+    transition: transform 0.35s var(--ease-in-out);
+    opacity: 0.6;
+  }
+  .nav-item:hover { color: var(--text-dim); }
+  .nav-item:active { color: var(--text); }
+  .nav-item.active { color: var(--text); }
+  .nav-item.active::after { transform: translateX(-50%) scaleX(1); }
+
+  /* ── 弹出层通用 ── */
+  .overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.82);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100; opacity: 0; pointer-events: none;
+    transition: opacity 0.35s var(--ease-in-out);
+  }
+  .overlay.show { opacity: 1; pointer-events: all; }
+  .overlay-box {
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 2.5rem 2rem; text-align: center; width: 360px;
+    max-width: calc(100vw - 3rem);
+    transform: translateY(24px) scale(0.96);
+    transition: transform 0.4s var(--ease-spring);
+    max-height: 90vh; max-height: 90dvh; overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    box-shadow: var(--shadow-lg);
+  }
+  .overlay.show .overlay-box { transform: translateY(0) scale(1); }
+  .overlay-box p {
+    font-size: 0.7rem; letter-spacing: 0.25em;
+    color: var(--text-dim); margin-bottom: 1.2rem;
+  }
+  .overlay-box input, .overlay-box textarea {
+    display: block; width: 100%;
+    background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); font-family: inherit;
+    font-size: 16px; text-align: center;
+    padding: 0.7rem 1rem; margin-bottom: 1.2rem;
+    letter-spacing: 0.15em; outline: none; resize: none;
+    transition: border-color 0.3s, box-shadow 0.3s;
+    border-radius: 0;
+    -webkit-appearance: none;
+  }
+  .overlay-box textarea.diary-textarea {
+    text-align: left; letter-spacing: 0.05em; line-height: 1.9;
+    font-size: 16px;
+  }
+  .overlay-box input:focus, .overlay-box textarea:focus {
+    border-color: var(--text-dim);
+    box-shadow: 0 0 0 1px rgba(103,94,78,0.3);
+  }
+  .overlay-box .btn-row { display: flex; gap: 0.75rem; justify-content: center; }
+  .overlay-box button {
+    background: transparent; border: 1px solid var(--border);
+    color: var(--text-dim); font-family: inherit;
+    font-size: 0.78rem; padding: 0.5em 2em;
+    cursor: pointer; letter-spacing: 0.2em;
+    transition: color 0.25s, border-color 0.25s, transform 0.1s;
+    min-height: 44px; min-width: 44px;
+  }
+  .overlay-box button:hover { color: var(--text); border-color: var(--text-dim); }
+  .overlay-box button:active { transform: scale(0.96); }
+  .overlay-char-count {
+    font-size: 0.58rem; color: var(--text-off); letter-spacing: 0.1em;
+    text-align: right; margin-top: -1rem; margin-bottom: 0.8rem;
+  }
+
+  /* ── 试炼页 ── */
+  .page-title {
+    text-align: center; font-size: 1rem;
+    letter-spacing: 0.4em; color: var(--text);
+    font-weight: 400; margin-bottom: 2.5rem;
+    position: relative; display: inline-block;
+    width: 100%;
+  }
+  .page-title::after {
+    content: '';
+    position: absolute; bottom: -0.6rem; left: 50%; transform: translateX(-50%);
+    width: 2rem; height: 1px;
+    background: var(--border);
+    transition: width 0.6s var(--ease-in-out), background 0.6s;
+  }
+  .page:hover .page-title::after { width: 3.5rem; background: var(--text-off); }
+  .trial-card {
+    background: var(--bg); border: 1px solid var(--border);
+    padding: 1.4rem 1.2rem; margin-bottom: 0.75rem;
+    transition: border-color 0.35s var(--ease-in-out), box-shadow 0.35s var(--ease-in-out), transform 0.12s;
+  }
+  .trial-card:hover {
+    border-color: var(--text-dim);
+    box-shadow: var(--shadow-md);
+    transform: translateX(3px);
+  }
+  .trial-card:active { transform: scale(0.985); }
+  .trial-card.completed { opacity: 0.5; }
+  .trial-card-header {
+    display: flex; justify-content: space-between;
+    align-items: baseline; margin-bottom: 0.65rem;
+  }
+  .trial-card-title { font-size: 0.82rem; letter-spacing: 0.15em; color: var(--text); }
+  .trial-card-stats { font-size: 0.62rem; color: var(--text-dim); letter-spacing: 0.1em; }
+  .trial-bar { height: 2px; background: var(--border); margin-bottom: 0.65rem; overflow: hidden; }
+  .trial-bar-fill { height: 100%; background: var(--text-dim); width: 0%; transition: width 0.6s var(--ease-in-out); }
+  .trial-bar-fill.full { background: var(--accent); }
+  .trial-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+  .trial-btn {
+    background: transparent; border: 1px solid var(--border);
+    color: var(--text-dim); font-family: inherit;
+    font-size: 0.65rem; padding: 0.35em 0.95em;
+    cursor: pointer; letter-spacing: 0.1em;
+    transition: color 0.25s, border-color 0.25s, transform 0.1s;
+    min-height: 38px; min-width: 38px;
+  }
+  .trial-btn:hover { color: var(--text); border-color: var(--text-dim); }
+  .trial-btn:active { transform: scale(0.94); }
+  .trial-completed-badge {
+    font-size: 0.58rem; letter-spacing: 0.2em; color: var(--accent);
+    border: 1px solid var(--text-off); padding: 0.15em 0.6em;
+  }
+  .trial-delete {
+    margin-left: auto; background: transparent; border: none;
+    color: var(--text-off); font-family: inherit;
+    font-size: 0.65rem; letter-spacing: 0.1em;
+    cursor: pointer; padding: 0.4rem; transition: color 0.25s, transform 0.12s;
+    min-height: 38px; min-width: 38px;
+  }
+  .trial-delete:hover { color: #7a3a2a; }
+  .trial-delete:active { transform: scale(0.85); }
+
+  /* ── 日志页（重设计）── */
+  .log-page-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 2rem;
+  }
+  .log-diary-btn {
+    font-size: 0.65rem; letter-spacing: 0.2em; color: var(--text-dim);
+    border: 1px dashed var(--border); padding: 0.35rem 0.9rem;
+    background: transparent; font-family: inherit; cursor: pointer;
+    transition: all 0.35s var(--ease-in-out);
+    min-height: 44px; min-width: 44px;
+  }
+  .log-diary-btn:hover { border-color: var(--text-dim); color: var(--text); transform: translateY(-1px); }
+  .log-diary-btn:active { transform: scale(0.95); }
+  .log-container { display: flex; flex-direction: column; gap: 2rem; padding-bottom: 2rem; }
+  .log-day-group { border-left: 1px solid var(--border); padding-left: 1.5rem; position: relative; }
+  .log-day-group::before {
+    content: '◆'; position: absolute; left: -4px; top: -2px;
+    font-size: 0.5rem; color: var(--text-dim); background: var(--surface);
+  }
+  .log-day-group.has-milestone::before { content: '◈'; color: var(--accent); }
+  .log-day-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 1rem; }
+  .log-day-title { font-size: 0.85rem; color: var(--text); letter-spacing: 0.15em; font-weight: normal; }
+  .log-milestone-tag {
+    font-size: 0.58rem; letter-spacing: 0.2em; color: var(--accent);
+    border: 1px solid var(--text-off); padding: 0.1em 0.5em;
+  }
+  .log-diary-entry {
+    font-size: 0.78rem; color: var(--text); line-height: 1.9; letter-spacing: 0.05em;
+    border-left: 2px solid var(--border); padding-left: 0.8rem;
+    margin-bottom: 0.8rem; font-style: italic;
+  }
+  .log-item {
+    font-size: 0.75rem; color: var(--text-dim); line-height: 1.8; margin-bottom: 0.6rem;
+    letter-spacing: 0.05em; display: flex; align-items: center; gap: 0.8rem;
+  }
+  .log-time { color: var(--text-off); flex-shrink: 0; }
+  .log-content { color: var(--text); }
+  .log-change { color: var(--number); margin-left: auto; font-family: monospace; }
+  .item-delete-btn {
+    background: transparent; border: none; color: var(--text-off);
+    cursor: pointer; font-size: 0.75rem; padding: 0 0.4rem; transition: color 0.25s;
+  }
+  .item-delete-btn:hover { color: #7a3a2a; }
+  .log-empty {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: var(--text-off); font-size: 0.75rem; letter-spacing: 0.3em; gap: 1rem; padding: 4rem 0;
+  }
+  .log-empty-glyph { font-size: 2rem; opacity: 0.3; }
+
+  /* ── 时间长河页（重设计）── */
+  .chart-wrapper {
+    width: 100%; height: 220px; margin-bottom: 2.5rem;
+    border: 1px solid var(--border); background: var(--bg); padding: 1rem;
+  }
+  .river-controls {
+    display: flex; justify-content: flex-end; gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+  .river-memory-btn {
+    font-size: 0.62rem; letter-spacing: 0.2em; color: var(--text-dim);
+    border: 1px dashed var(--border); padding: 0.35rem 0.9rem;
+    background: transparent; font-family: inherit; cursor: pointer;
+    transition: all 0.35s var(--ease-in-out);
+    min-height: 44px; min-width: 44px;
+  }
+  .river-memory-btn:hover { border-color: var(--text-dim); color: var(--text); transform: translateY(-1px); }
+  .river-memory-btn:active { transform: scale(0.95); }
+  .river-timeline { position: relative; padding-left: 2rem; border-left: 1px solid var(--border); margin-left: 0.5rem; }
+  .river-node { position: relative; margin-bottom: 2.5rem; }
+  .river-node::before {
+    content: ''; position: absolute; left: calc(-2rem - 4px); top: 4px;
+    width: 7px; height: 7px; background: var(--surface); border: 1px solid var(--text-dim); rotate: 45deg;
+    transition: background 0.3s, border-color 0.3s;
+  }
+  .river-node.is-milestone::before {
+    background: var(--accent); border-color: var(--accent);
+    box-shadow: 0 0 8px rgba(212,195,163,0.3);
+  }
+  .river-header { display: flex; justify-content: space-between; align-items: center; }
+  .river-date { font-size: 0.75rem; color: var(--text-off); letter-spacing: 0.1em; margin-bottom: 0.25rem; }
+  .river-milestone-label {
+    font-size: 0.65rem; letter-spacing: 0.18em; color: var(--accent);
+    margin-bottom: 0.3rem;
+  }
+  .river-diary-snippet {
+    font-size: 0.75rem; color: var(--text); line-height: 1.75; letter-spacing: 0.05em;
+    font-style: italic; margin-bottom: 0.35rem;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .river-summary { font-size: 0.82rem; color: var(--text-dim); letter-spacing: 0.1em; }
+  .river-details { font-size: 0.65rem; color: var(--text-dim); margin-top: 0.3rem; letter-spacing: 0.05em; }
+  .river-empty {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: var(--text-off); font-size: 0.75rem; letter-spacing: 0.3em; gap: 1rem; padding: 4rem 0;
+  }
+  .river-empty-glyph { font-size: 2rem; opacity: 0.3; }
+
+  /* ── 周回望 overlay ── */
+  .recap-overlay-box {
+    width: 480px; text-align: left;
+  }
+  .recap-title { font-size: 0.65rem; letter-spacing: 0.4em; color: var(--text-dim); margin-bottom: 1.5rem; text-align: center; }
+  .recap-period { font-size: 1.4rem; letter-spacing: 0.25em; color: var(--text); margin-bottom: 0.5rem; text-align: center; }
+  .recap-tagline { font-size: 0.72rem; letter-spacing: 0.15em; color: var(--text-dim); margin-bottom: 2rem; text-align: center; font-style: italic; }
+  .recap-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem; }
+  .recap-stat { border: 1px solid var(--border); padding: 0.8rem 1rem; }
+  .recap-stat-label { font-size: 0.58rem; letter-spacing: 0.25em; color: var(--text-off); margin-bottom: 0.3rem; }
+  .recap-stat-value { font-size: 1.3rem; color: var(--text); letter-spacing: 0.1em; }
+  .recap-highlights { font-size: 0.72rem; color: var(--text-dim); line-height: 1.9; letter-spacing: 0.08em; }
+  .recap-close-btn {
+    display: block; margin: 1.5rem auto 0;
+    background: transparent; border: 1px solid var(--border);
+    color: var(--text-dim); font-family: inherit;
+    font-size: 0.72rem; padding: 0.45em 2.5em;
+    cursor: pointer; letter-spacing: 0.25em;
+    transition: all 0.25s;
+  }
+  .recap-close-btn:hover { border-color: var(--text-dim); color: var(--text); }
+
+  /* ── 境界突破大演出 ── */
+  .breakthrough-overlay {
+    position: fixed; inset: 0; background: #000; z-index: 1000;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.5s;
+  }
+  .breakthrough-overlay::before {
+    content: '';
+    position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at center, rgba(212,195,163,0.06) 0%, transparent 70%);
+    animation: bt-aura 3s ease-in-out infinite;
+  }
+  @keyframes bt-aura {
+    0%, 100% { opacity: 0.4; }
+    50% { opacity: 1; }
+  }
+  .bt-title {
+    font-size: 1.2rem; letter-spacing: 0.8em; color: var(--text-dim); margin-bottom: 1.5rem;
+    transform: scale(0.9); text-indent: 0.8em; position: relative; z-index: 1;
+  }
+  .bt-realm {
+    font-size: 3.5rem; letter-spacing: 0.4em; color: var(--accent);
+    text-shadow: 0 0 30px rgba(212,195,163,0.3), 0 0 60px rgba(155,138,100,0.1);
+    font-weight: bold; margin-bottom: 1rem; text-indent: 0.4em;
+    transform: translateY(20px); opacity: 0; position: relative; z-index: 1;
+  }
+  .bt-motto {
+    font-size: 0.78rem; letter-spacing: 0.2em; color: var(--text-dim);
+    margin-bottom: 2.5rem; opacity: 0; font-style: italic;
+    text-align: center; max-width: 300px; position: relative; z-index: 1;
+  }
+  .bt-tip { font-size: 0.75rem; letter-spacing: 0.2em; color: var(--text-off); opacity: 0; position: relative; z-index: 1; }
+
+  /* ── 新增试炼按钮 ── */
+  .add-trial-btn {
+    display: block; width: 100%; margin-top: 1rem;
+    background: transparent; border: 1px dashed var(--border);
+    color: var(--text-off); font-family: inherit;
+    font-size: 0.72rem; letter-spacing: 0.25em;
+    padding: 0.9rem; cursor: pointer;
+    transition: color 0.3s, border-color 0.3s, transform 0.1s;
+    min-height: 44px;
+  }
+  .add-trial-btn:hover { color: var(--text-dim); border-color: var(--text-off); }
+  .add-trial-btn:active { transform: scale(0.98); }
+
+  /* ── 提示框 ── */
+  .toast-container {
+    position: fixed; bottom: 5rem;
+    bottom: calc(5rem + var(--safe-bottom));
+    left: 50%;
+    transform: translateX(-50%); z-index: 200;
+    display: flex; flex-direction: column; align-items: center; gap: 0.5rem; pointer-events: none;
+  }
+  .toast {
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text); font-family: inherit;
+    font-size: 0.78rem; letter-spacing: 0.15em;
+    padding: 0.6em 1.5em; opacity: 0;
+    transform: translateY(12px) scale(0.95);
+    transition: opacity 0.35s var(--ease-in-out), transform 0.45s var(--ease-spring);
+    white-space: nowrap;
+    box-shadow: var(--shadow-md);
+  }
+  .toast.show { opacity: 1; transform: translateY(0) scale(1); }
+
+  /* ── 响应式 ── */
+  @media (max-width: 768px) {
+    .tablet { padding: 2.5rem 1.75rem 2.5rem; }
+    .brand-wrapper { margin-bottom: 2.2rem; }
+    .name { font-size: 3rem; letter-spacing: 0.24em; text-indent: 0.24em; }
+    .attrs { grid-template-columns: 1fr 1fr; gap: 0.85rem; }
+    .attr-card { padding: 1.5rem 0.65rem 1.3rem; }
+    .attr-value { font-size: 2.2rem; }
+    .attr-label { font-size: 0.65rem; letter-spacing: 0.3em; }
+    .attr-hint { font-size: 0.52rem; }
+    .recap-stats { grid-template-columns: 1fr; }
+    .recap-overlay-box { width: 90vw; }
+    .recap-period { font-size: 1.2rem; letter-spacing: 0.2em; }
+    .chart-wrapper { height: 180px; }
+    .heatmap-wrapper { height: 150px; }
+    .river-controls { gap: 0.5rem; }
+    .sigil { width: 46px; height: 46px; font-size: 1rem; }
+    .sigils-grid { gap: 0.5rem; }
+    .nav-item { font-size: 0.8rem; padding: 0.6rem 0.35rem; }
+  }
+  @media (max-width: 480px) {
+    .tablet {
+      padding: 1.75rem 1rem 2rem;
+      padding-bottom: calc(2rem + var(--safe-bottom));
+    }
+    .brand-wrapper {
+      margin-bottom: 1.75rem;
+      flex-wrap: wrap; gap: 0.6rem;
+    }
+    .brand { font-size: 0.7rem; letter-spacing: 0.4em; }
+    .greeting { font-size: 0.65rem; letter-spacing: 0.12em; }
+    .signin-status { font-size: 0.62rem; padding: 0.25rem 0.5rem; }
+    .name { font-size: 2rem; letter-spacing: 0.2em; text-indent: 0.2em; margin-bottom: 0.6rem; }
+    .realm { font-size: 0.7rem; letter-spacing: 0.25em; padding: 0.15em 1.2em; }
+    .realm-motto { font-size: 0.58rem; letter-spacing: 0.12em; }
+    .profile-stats { gap: 1rem; margin-top: 0.75rem; font-size: 0.56rem; }
+    .profile-stat-value { font-size: 0.95rem; }
+    .attrs { grid-template-columns: 1fr 1fr; gap: 0.55rem; }
+    .attr-card { padding: 1.2rem 0.45rem 1rem; }
+    .attr-value { font-size: 1.8rem; }
+    .attr-label { font-size: 0.6rem; letter-spacing: 0.25em; }
+    .attr-hint { font-size: 0.48rem; }
+    .divider { margin: 1.6rem 0; }
+    .divider::before, .divider::after { gap: 0.75rem; }
+    .sigil { width: 40px; height: 40px; font-size: 0.9rem; }
+    .sigils-grid { gap: 0.4rem; }
+    .sigils-section { margin: 1.25rem 0 1rem; }
+    .sigils-title { font-size: 0.56rem; letter-spacing: 0.35em; margin-bottom: 0.8rem; }
+    .sigil-tooltip { font-size: 0.5rem; padding: 0.35em 0.6em; bottom: calc(100% + 4px); }
+    .sigil-tooltip .sigil-tooltip-name { font-size: 0.6rem; }
+    .page-title { font-size: 0.88rem; letter-spacing: 0.35em; margin-bottom: 1.75rem; }
+    .trial-card { padding: 1.1rem 0.9rem; }
+    .trial-card-title { font-size: 0.75rem; }
+    .trial-btn { font-size: 0.6rem; padding: 0.3em 0.7em; }
+    .chart-wrapper { height: 160px; padding: 0.5rem; }
+    .heatmap-wrapper { height: 140px; padding: 0.5rem; }
+    .river-controls { justify-content: center; gap: 0.4rem; flex-wrap: wrap; }
+    .river-memory-btn { font-size: 0.58rem; padding: 0.3em 0.7em; }
+    .river-timeline { padding-left: 1.25rem; }
+    .river-node { margin-bottom: 1.8rem; }
+    .log-day-group { padding-left: 1rem; }
+    .log-diary-btn { font-size: 0.6rem; padding: 0.3em 0.7em; }
+    .nav-item { font-size: 0.72rem; padding: 0.55rem 0.25rem; letter-spacing: 0.06em; min-width: 0; }
+    .nav-item::after { bottom: 6px; width: calc(100% - 0.5rem); }
+    .memory-banner { padding: 0.8rem 1rem; }
+    .memory-banner-text { font-size: 0.7rem; }
+    .overlay-box { padding: 2rem 1.25rem; width: calc(100vw - 2rem); }
+    .overlay-box input, .overlay-box textarea { font-size: 16px; padding: 0.55rem 0.8rem; }
+    .overlay-box button { font-size: 0.72rem; padding: 0.45em 1.6em; }
+    .bt-realm { font-size: 2.4rem; letter-spacing: 0.3em; text-indent: 0.3em; }
+    .bt-title { font-size: 0.95rem; letter-spacing: 0.6em; text-indent: 0.6em; }
+    .recap-overlay-box { width: calc(100vw - 1.5rem); padding: 1.5rem 1rem; }
+    .recap-period { font-size: 1.1rem; }
+    .recap-title { font-size: 0.58rem; letter-spacing: 0.3em; margin-bottom: 1rem; }
+    .toast { font-size: 0.7rem; padding: 0.5em 1em; letter-spacing: 0.1em; }
+    .add-trial-btn { padding: 0.75rem; font-size: 0.68rem; letter-spacing: 0.2em; }
+    .item-delete-btn { padding: 0.3rem 0.5rem; }
+  }
+  @media (max-width: 360px) {
+    .name { font-size: 1.6rem; letter-spacing: 0.12em; text-indent: 0.12em; }
+    .bt-realm { font-size: 1.9rem; letter-spacing: 0.2em; text-indent: 0.2em; }
+  }
+
+  /* ── 印记系统 ── */
+  .sigils-section {
+    margin: 2rem 0 1.5rem; opacity: 0;
+  }
+  .sigils-title {
+    font-size: 0.62rem; letter-spacing: 0.45em; color: var(--text-off);
+    text-align: center; margin-bottom: 1.2rem;
+  }
+  .sigils-grid {
+    display: flex; flex-wrap: wrap; gap: 0.65rem;
+    justify-content: center;
+  }
+  .sigil {
+    width: 52px; height: 52px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    display: flex; align-items: center; justify-content: center;
+    position: relative; cursor: default;
+    transition: all 0.4s;
+    font-size: 1.2rem; user-select: none;
+  }
+  .sigil.earned {
+    border-color: var(--text-dim);
+    box-shadow: 0 0 12px rgba(155,138,100,0.18);
+  }
+  .sigil.earned:hover {
+    border-color: var(--accent);
+    box-shadow: 0 0 24px rgba(212,195,163,0.28);
+    transform: translateY(-2px);
+  }
+  .sigil.locked {
+    opacity: 0.2;
+    filter: grayscale(1);
+  }
+  .sigil-tooltip {
+    position: absolute; bottom: calc(100% + 8px);
+    left: 50%; transform: translateX(-50%) translateY(4px);
+    background: var(--surface); border: 1px solid var(--text-dim);
+    color: var(--text); font-size: 0.55rem; letter-spacing: 0.15em;
+    padding: 0.45em 0.8em; white-space: nowrap;
+    pointer-events: none; opacity: 0;
+    transition: all 0.25s;
+    z-index: 50;
+  }
+  .sigil-tooltip .sigil-tooltip-name {
+    font-size: 0.7rem; color: var(--accent); letter-spacing: 0.2em;
+  }
+  .sigil-tooltip .sigil-tooltip-date {
+    font-size: 0.5rem; color: var(--text-off); margin-top: 0.15em;
+  }
+  .sigil.earned:hover .sigil-tooltip {
+    opacity: 1; transform: translateX(-50%) translateY(0);
+  }
+  .sigil.locked .sigil-tooltip .sigil-tooltip-name { color: var(--text-off); }
+
+  /* ── 角色档案增强 ── */
+  .profile-stats {
+    display: flex; gap: 1.5rem; justify-content: center;
+    margin-top: 1rem; opacity: 0;
+    font-size: 0.62rem; letter-spacing: 0.2em; color: var(--text-off);
+    flex-wrap: wrap;
+  }
+  .profile-stat { text-align: center; }
+  .profile-stat-value {
+    color: var(--number); font-size: 1.1rem; margin-bottom: 0.1rem;
+    transition: color 0.4s, transform 0.3s;
+  }
+  .profile-stat:hover .profile-stat-value { color: var(--accent); transform: scale(1.08); }
+
+  /* ── 热力图 ── */
+  .heatmap-wrapper {
+    width: 100%; height: 180px; margin-bottom: 2rem;
+    border: 1px solid var(--border); background: var(--bg); padding: 0.8rem;
+  }
+
+  /* ── 动画辅助类 ── */
+  @keyframes pulse-glow {
+    0%, 100% { opacity: 0.6; }
+    50% { opacity: 1; }
+  }
+  .milestone-glow { animation: pulse-glow 2.5s ease-in-out infinite; }
+
+  @keyframes sigil-unlock {
+    0% { transform: scale(1); box-shadow: 0 0 0 rgba(212,195,163,0); }
+    50% { transform: scale(1.25); box-shadow: 0 0 32px rgba(212,195,163,0.5); }
+    100% { transform: scale(1); box-shadow: 0 0 12px rgba(155,138,100,0.18); }
+  }
+  .sigil.just-earned { animation: sigil-unlock 0.8s ease-out; }
+
+  /* ── 天道修行系统样式 ── */
+  .cultivation-shell { display: flex; flex-direction: column; gap: 2rem; }
+  .cultivation-section-title {
+    font-size: 0.62rem; letter-spacing: 0.45em; color: var(--text-off);
+    text-align: center; margin-bottom: 1rem;
+  }
+
+  /* 境界与修为概览 */
+  .cv-stats-row {
+    display: flex; justify-content: center; gap: 1.5rem; flex-wrap: wrap;
+    margin-bottom: 0.5rem;
+  }
+  .cv-stat-pill {
+    border: 1px solid var(--border); padding: 0.3rem 1rem;
+    font-size: 0.7rem; letter-spacing: 0.2em; color: var(--text-dim);
+    transition: border-color 0.35s, color 0.35s;
+  }
+  .cv-stat-pill .cv-stat-num { color: var(--accent); margin-left: 0.3rem; }
+
+  /* 属性条 */
+  .stats-bars {
+    display: grid; grid-template-columns: repeat(4,1fr); gap: 0.65rem;
+    text-align: center;
+  }
+  .stat-group {
+    font-size: 0.65rem; letter-spacing: 0.15em; color: var(--text-off);
+    padding: 0.5rem 0.4rem; border: 1px solid var(--border); background: var(--bg);
+  }
+  .stat-group b { font-weight: 400; color: var(--accent); margin-left: 0.15em; }
+  .bar-bg {
+    background: var(--border); width: 100%; height: 4px;
+    margin-top: 0.35rem; overflow: hidden;
+  }
+  .bar-fill {
+    background: var(--text-dim); height: 100%; width: 0%;
+    transition: width 0.6s var(--ease-in-out);
+  }
+
+  /* 法则卡片 */
+  .law-card {
+    background: var(--bg); border: 1px solid var(--border);
+    border-left: 3px solid var(--text-dim);
+    padding: 1rem 1.1rem; margin-bottom: 0.5rem; cursor: pointer;
+    transition: border-color 0.35s var(--ease-in-out), box-shadow 0.35s var(--ease-in-out), transform 0.2s;
+  }
+  .law-card:hover {
+    border-color: var(--text-dim); border-left-color: var(--accent);
+    box-shadow: var(--shadow-md); transform: translateX(5px);
+  }
+  .law-card:active { transform: scale(0.98); }
+  .law-header {
+    display: flex; justify-content: space-between; align-items: baseline;
+    margin-bottom: 0.4rem; font-weight: bold;
+  }
+  .law-title { font-size: 0.78rem; letter-spacing: 0.12em; color: var(--text); }
+  .law-badge {
+    background: var(--border); color: var(--text-dim);
+    font-size: 0.6rem; padding: 0.15em 0.55em; flex-shrink: 0;
+  }
+  .law-desc {
+    font-size: 0.65rem; color: var(--text-off); line-height: 1.6;
+    letter-spacing: 0.08em;
+  }
+
+  /* 试炼卡片 */
+  .cultivation-shell .trial-card {
+    background: var(--bg); border: 1px solid var(--border);
+    padding: 1.1rem 1rem; margin-bottom: 0.75rem;
+    transition: border-color 0.35s var(--ease-in-out), box-shadow 0.35s var(--ease-in-out);
+  }
+  .cultivation-shell .trial-card:hover { border-color: var(--text-dim); box-shadow: var(--shadow-md); }
+  .trial-meta {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 0.6rem; padding: 0 0.2rem;
+  }
+  .trial-meta h4 { font-size: 0.78rem; color: var(--text); letter-spacing: 0.12em; font-weight: 600; }
+  .trial-meta span { font-size: 0.62rem; color: var(--text-dim); letter-spacing: 0.1em; }
+  .trial-progress-track {
+    background: var(--border); height: 3px;
+    margin-bottom: 0.7rem; overflow: hidden;
+  }
+  .trial-progress-fill {
+    background: var(--accent); height: 100%; width: 0%;
+    transition: width 0.4s var(--ease-in-out);
+  }
+  .trial-nodes-box { margin-top: 0.3rem; }
+
+  /* 试炼节点 */
+  .trial-node {
+    display: flex; align-items: center; gap: 0.65rem;
+    padding: 0.55rem 0.6rem; border-bottom: 1px dashed var(--border);
+    transition: background 0.25s;
+  }
+  .trial-node:last-child { border-bottom: none; }
+  .trial-node.node-done { opacity: 0.5; }
+  .node-icon { font-size: 0.45rem; color: var(--text-dim); flex-shrink: 0; }
+  .node-done .node-icon { color: var(--accent); }
+  .node-text { font-size: 0.72rem; letter-spacing: 0.08em; color: var(--text); flex: 1; }
+  .node-done .node-text { text-decoration: line-through; color: var(--text-off); }
+  .node-btn {
+    background: transparent; border: 1px solid var(--text-dim);
+    color: var(--text-dim); font-family: inherit;
+    font-size: 0.6rem; padding: 0.2em 0.7em; cursor: pointer;
+    letter-spacing: 0.1em; transition: all 0.25s;
+    min-height: 32px; flex-shrink: 0;
+  }
+  .node-btn:hover { color: var(--text); border-color: var(--accent); }
+  .node-btn:active { transform: scale(0.94); }
+  .node-status {
+    font-size: 0.58rem; letter-spacing: 0.2em; color: var(--accent);
+    flex-shrink: 0;
+  }
+  .node-edit-btn {
+    background: transparent; border: none; color: var(--text-off);
+    font-family: inherit; font-size: 0.7rem; cursor: pointer;
+    padding: 0.4rem 0.55rem; transition: color 0.25s;
+    min-height: 40px; min-width: 36px; flex-shrink: 0;
+  }
+  .node-edit-btn:hover { color: var(--text-dim); }
+  .node-edit-btn.danger:hover { color: #7a3a2a; }
+  .trial-actions-bar {
+    display: flex; gap: 0.4rem; align-items: center; margin-top: 0.6rem;
+    padding-top: 0.5rem; border-top: 1px solid var(--border);
+  }
+  .trial-action-btn {
+    background: transparent; border: 1px solid var(--border);
+    color: var(--text-off); font-family: inherit;
+    font-size: 0.62rem; padding: 0.4em 0.8em; cursor: pointer;
+    letter-spacing: 0.1em; transition: all 0.25s;
+    min-height: 38px; min-width: 44px;
+  }
+  .trial-action-btn:hover { color: var(--text-dim); border-color: var(--text-off); }
+  .trial-action-btn.danger:hover { color: #7a3a2a; border-color: #7a3a2a; }
+  .add-trial-btn {
+    display: block; width: 100%; margin-top: 0.75rem;
+    background: transparent; border: 1px dashed var(--border);
+    color: var(--text-off); font-family: inherit;
+    font-size: 0.72rem; letter-spacing: 0.25em;
+    padding: 0.9rem; cursor: pointer;
+    transition: color 0.3s, border-color 0.3s, transform 0.1s;
+    min-height: 44px;
+  }
+  .add-trial-btn:hover { color: var(--text-dim); border-color: var(--text-off); }
+  .add-trial-btn:active { transform: scale(0.98); }
+
+  /* 周日志 */
+  .weekly-log-item {
+    font-size: 0.7rem; color: var(--text-dim);
+    padding: 0.4rem 0.6rem; border-left: 2px solid var(--border);
+    margin-bottom: 0.3rem; line-height: 1.7;
+  }
+  .log-item {
+    font-size: 0.7rem; color: var(--text-dim);
+    padding: 0.4rem 0.6rem; border-left: 2px solid var(--border);
+    margin-bottom: 0.3rem; line-height: 1.7;
+  }
+
+  /* AI 面板 */
+  .ai-panel {
+    display: none; border: 1px solid var(--border); background: var(--bg);
+    padding: 1.2rem; margin-top: 0.8rem;
+  }
+  .ai-panel .ai-prompt-box {
+    font-size: 0.7rem; color: var(--text-dim); line-height: 1.9; letter-spacing: 0.05em;
+    white-space: pre-wrap; margin-bottom: 0.8rem;
+  }
+  .ai-btn-row { display: flex; gap: 0.6rem; justify-content: center; flex-wrap: wrap; }
+  .ai-btn {
+    background: transparent; border: 1px solid var(--border);
+    color: var(--text-dim); font-family: inherit;
+    font-size: 0.65rem; padding: 0.4em 1.4em; cursor: pointer;
+    letter-spacing: 0.15em; transition: color 0.25s, border-color 0.25s, transform 0.1s;
+    min-height: 38px;
+  }
+  .ai-btn:hover { color: var(--text); border-color: var(--text-dim); }
+  .ai-btn:active { transform: scale(0.96); }
+
+  @media (max-width: 768px) {
+    .stats-bars { grid-template-columns: 1fr 1fr; }
+    .cv-stats-row { gap: 0.8rem; }
+  }
+  @media (max-width: 480px) {
+    .law-card { padding: 0.8rem 0.9rem; }
+    .law-title { font-size: 0.72rem; }
+    .law-desc { font-size: 0.6rem; }
+    .node-text { font-size: 0.68rem; }
+  }
+
+  /* ══════════════════════════════════════════
+     触摸热区扩展 & 可读性优化
+  ══════════════════════════════════════════ */
+
+  /* 扩大移动端删除按钮的隐形点击热区 */
+  .item-delete-btn,
+  .river-node-delete {
+    position: relative;
+    cursor: pointer;
+    display: inline-block;
+  }
+  .item-delete-btn::after,
+  .river-node-delete::after {
+    content: '';
+    position: absolute;
+    top: -12px;
+    bottom: -12px;
+    left: -15px;
+    right: -15px;
+  }
+
+  /* 日志流水、历史摘要等高密度信息切换为无衬线体，缓解小字号视觉疲劳 */
+  .log-diary-entry,
+  .river-diary-snippet,
+  .log-time {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  .log-diary-entry {
+    line-height: 1.6;
+    font-size: 0.85rem;
+    letter-spacing: 0.03em;
+  }
+</style>
+</head>
+<body>
+
+<main class="tablet">
+
+  <!-- ── 境界突破仪式 ── -->
+  <div class="breakthrough-overlay" id="btOverlay">
+    <div class="bt-title" id="btTitle">破 境</div>
+    <div class="bt-realm" id="btRealmName">寻路者</div>
+    <div class="bt-motto" id="btMotto"></div>
+    <div class="bt-tip" id="btTip">点击空白处重返红尘</div>
+  </div>
+
+  <!-- ── 名字编辑弹层 ── -->
+  <div class="overlay" id="nameEditor">
+    <div class="overlay-box">
+      <p>录入你的名字</p>
+      <input type="text" id="nameInput" maxlength="12" placeholder="无名者" autocomplete="off">
+      <div class="btn-row"><button id="nameConfirm">确 认</button></div>
+    </div>
+  </div>
+
+  <!-- ── 属性记录弹层 ── -->
+  <div class="overlay" id="xpEditor">
+    <div class="overlay-box">
+      <p id="xpEditorTitle">记录体魄成长</p>
+      <textarea id="xpInput" rows="3" placeholder="今天做了什么…"></textarea>
+      <p style="font-size:0.62rem;margin-bottom:0.8rem;margin-top:-0.6rem;">获得经验值</p>
+      <input type="number" id="xpAmount" value="1" min="1" max="99" style="margin-bottom:1.2rem;">
+      <div class="btn-row">
+        <button id="xpCancel">取 消</button>
+        <button id="xpConfirm">记 录</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 试炼编辑弹层 ── -->
+  <div class="overlay" id="trialEditor">
+    <div class="overlay-box">
+      <p id="trialEditorTitle">新增试炼</p>
+      <input type="text" id="trialName" placeholder="试炼名称" maxlength="20" style="margin-bottom:0.75rem;">
+      <input type="number" id="trialTarget" placeholder="目标值" min="1" style="margin-bottom:0.75rem;">
+      <input type="text" id="trialUnit" placeholder="单位（可选，如 kg、题）" maxlength="8" style="margin-bottom:1.2rem;">
+      <div class="btn-row">
+        <button id="trialEditorCancel">取 消</button>
+        <button id="trialEditorConfirm">确 认</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 试炼进度弹层 ── -->
+  <div class="overlay" id="trialProgress">
+    <div class="overlay-box">
+      <p id="trialProgressTitle">更新进度</p>
+      <input type="number" id="trialProgressAmount" placeholder="增加数值" min="0" step="any" style="margin-bottom:1.2rem;">
+      <div class="btn-row">
+        <button id="trialProgressCancel">取 消</button>
+        <button id="trialProgressConfirm">记 录</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 今日意图弹层 ── -->
+  <div class="overlay" id="intentEditor">
+    <div class="overlay-box">
+      <p>今日意图</p>
+      <input type="text" id="intentInput" maxlength="30" placeholder="今天最想完成的一件事…" autocomplete="off" style="margin-bottom:1.2rem;">
+      <div class="btn-row">
+        <button id="intentCancel">取 消</button>
+        <button id="intentConfirm">立 誓</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 旅行者日记弹层 ── -->
+  <div class="overlay" id="diaryEditor">
+    <div class="overlay-box">
+      <p id="diaryEditorTitle">今日一记</p>
+      <textarea id="diaryInput" rows="6" class="diary-textarea" placeholder="写下今天的故事、感受或领悟…"></textarea>
+      <div class="overlay-char-count"><span id="diaryCharCount">0</span> / 500</div>
+      <div style="margin-bottom:1rem;">
+        <label style="font-size:0.62rem;letter-spacing:0.2em;color:var(--text-off);display:flex;align-items:center;gap:0.5rem;justify-content:center;cursor:pointer;">
+          <input type="checkbox" id="diaryMilestone" style="display:inline;width:auto;margin:0;margin-bottom:0;padding:0;background:transparent;border:1px solid var(--border);width:12px;height:12px;">
+          <span>标记为里程碑</span>
+        </label>
+        <input type="text" id="diaryMilestoneNote" placeholder="里程碑注释（选填）" maxlength="20" style="margin-top:0.6rem;display:none;font-size:16px;">
+      </div>
+      <div class="btn-row">
+        <button id="diaryCancel">取 消</button>
+        <button id="diaryConfirm">留 存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 周回望弹层 ── -->
+  <div class="overlay" id="recapOverlay">
+    <div class="overlay-box recap-overlay-box">
+      <div class="recap-title">旅 途 回 望</div>
+      <div class="recap-period" id="recapPeriod"></div>
+      <div class="recap-tagline" id="recapTagline"></div>
+      <div class="recap-stats" id="recapStats"></div>
+      <div class="recap-highlights" id="recapHighlights"></div>
+      <button class="recap-close-btn" id="recapClose">归 队</button>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- ══════════════════════════════════════════
+       主页
+  ══════════════════════════════════════════ -->
+  <div class="page" id="page-main">
+    <div class="brand-wrapper" id="brandWrapper">
+      <div class="brand-left">
+        <p class="brand">现实 Online</p>
+        <span class="greeting" id="greetingText"></span>
+      </div>
+      <span class="signin-status" id="signInStatus">连续修行 1 日</span>
+    </div>
+
+    <!-- 今日意图 -->
+    <div class="intent-zone" id="intentZone">
+      <span class="intent-display" id="intentDisplay">＋ 设定今日意图</span>
+      <button class="intent-done-btn" id="intentDoneBtn" style="display:none;">已完成</button>
+    </div>
+
+    <section class="profile">
+      <h1 class="name" id="heroName">无名者</h1>
+      <div class="realm-row">
+        <span class="realm" id="heroRealm">迷途者</span>
+        <span class="realm-motto" id="heroMotto"></span>
+      </div>
+      <div class="profile-stats" id="profileStats">
+        <div class="profile-stat"><div class="profile-stat-value" id="profStreak">0</div><div>连续日</div></div>
+        <div class="profile-stat"><div class="profile-stat-value" id="profDiaries">0</div><div>日记</div></div>
+        <div class="profile-stat"><div class="profile-stat-value" id="profTrials">0</div><div>试炼</div></div>
+        <div class="profile-stat"><div class="profile-stat-value" id="profSigils">0</div><div>印记</div></div>
+      </div>
+    </section>
+    <div class="divider"><span>◆</span></div>
+
+    <!-- 属性区 -->
+    <section class="attrs">
+      <div class="attr-card" data-attr="body">
+        <span class="attr-label">体 魄</span>
+        <span class="attr-value">0</span>
+        <span class="attr-hint">点击记录</span>
+        <div class="attr-bar"><div class="attr-bar-fill"></div></div>
+      </div>
+      <div class="attr-card" data-attr="knowledge">
+        <span class="attr-label">学 识</span>
+        <span class="attr-value">0</span>
+        <span class="attr-hint">点击记录</span>
+        <div class="attr-bar"><div class="attr-bar-fill"></div></div>
+      </div>
+      <div class="attr-card" data-attr="skill">
+        <span class="attr-label">技 艺</span>
+        <span class="attr-value">0</span>
+        <span class="attr-hint">点击记录</span>
+        <div class="attr-bar"><div class="attr-bar-fill"></div></div>
+      </div>
+      <div class="attr-card" data-attr="bond">
+        <span class="attr-label">联 结</span>
+        <span class="attr-value">0</span>
+        <span class="attr-hint">点击记录</span>
+        <div class="attr-bar"><div class="attr-bar-fill"></div></div>
+      </div>
+    </section>
+    <div class="divider"><span>◆</span></div>
+
+    <!-- 印记展示 -->
+    <div class="sigils-section" id="sigilsSection">
+      <div class="sigils-title">印 记 收 藏</div>
+      <div class="sigils-grid" id="sigilsGrid"></div>
+    </div>
+    <div class="divider"><span>◆</span></div>
+
+    <div class="home-bottom">
+      <!-- 旅途记忆横幅 -->
+      <div class="memory-banner" id="memoryBanner">
+        <div class="memory-banner-label">旅 途 记 忆</div>
+        <div class="memory-banner-text" id="memoryText"></div>
+        <div class="memory-banner-date" id="memoryDate"></div>
+        <button class="memory-refresh" id="memoryRefresh">换一条</button>
+      </div>
+      <button class="btn-reset-all" id="resetAllBtn">破碎虚空 // 重置全量数据</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       试炼页
+  ══════════════════════════════════════════ -->
+  <div class="page hidden" id="page-trials">
+    <p class="page-title">试 炼</p>
+    <div id="trial-list"></div>
+    <button class="add-trial-btn" id="addTrialBtn">＋ 新增试炼</button>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       日志页（冒险者日志 → 旅行者日志）
+  ══════════════════════════════════════════ -->
+  <div class="page hidden" id="page-log">
+    <div class="log-page-header">
+      <p class="page-title" style="margin-bottom:0;">旅行者日志</p>
+      <button class="log-diary-btn" id="logDiaryBtn">✦ 今日一记</button>
+    </div>
+    <div id="log-content-area" class="log-container"></div>
+    <div class="log-empty" id="logEmptyView">
+      <div class="log-empty-glyph">卷</div>
+      <span>尚无记录</span>
+      <span style="font-size:0.62rem;opacity:0.5;">修行与试炼的痕迹、日记与里程碑将在此留存</span>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       时间长河页
+  ══════════════════════════════════════════ -->
+  <div class="page hidden" id="page-river">
+    <p class="page-title">时间长河</p>
+    <div id="river-content-area" style="display:none;">
+      <div class="river-controls">
+        <button class="river-memory-btn" id="weekRecapBtn">◎ 本周回望</button>
+        <button class="river-memory-btn" id="monthRecapBtn">◎ 本月回望</button>
+      </div>
+      <div class="chart-wrapper" id="historyChart"></div>
+      <div class="heatmap-wrapper" id="heatmapChart"></div>
+      <div class="river-timeline" id="riverTimeline"></div>
+    </div>
+    <div class="river-empty" id="riverEmptyView">
+      <div class="river-empty-glyph">川</div>
+      <span>长河尚未流淌</span>
+      <span style="font-size:0.62rem;opacity:0.5;">成长数据将以时间轴和曲线形式呈现</span>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       修行页（天道修行系统）
+  ══════════════════════════════════════════ -->
+  <div class="page hidden" id="page-cultivation">
+    <p class="page-title">修 行</p>
+    <div class="cultivation-shell">
+
+      <!-- 境界与修为概览 -->
+      <div class="cv-stats-row">
+        <div class="cv-stat-pill">境界 <span class="cv-stat-num" id="level-display">炼气初期</span></div>
+        <div class="cv-stat-pill">修为 <span class="cv-stat-num" id="xp-display">0</span></div>
+      </div>
+      <div class="stats-bars">
+        <div class="stat-group">
+          <span>体魄: <b id="stat-体魄-value">0</b></span>
+          <div class="bar-bg"><div id="stat-体魄-bar" class="bar-fill" style="width:0%"></div></div>
+        </div>
+        <div class="stat-group">
+          <span>学识: <b id="stat-学识-value">0</b></span>
+          <div class="bar-bg"><div id="stat-学识-bar" class="bar-fill" style="width:0%"></div></div>
+        </div>
+        <div class="stat-group">
+          <span>技艺: <b id="stat-技艺-value">0</b></span>
+          <div class="bar-bg"><div id="stat-技艺-bar" class="bar-fill" style="width:0%"></div></div>
+        </div>
+        <div class="stat-group">
+          <span>联结: <b id="stat-联结-value">0</b></span>
+          <div class="bar-bg"><div id="stat-联结-bar" class="bar-fill" style="width:0%"></div></div>
+        </div>
+      </div>
+
+      <div class="divider"><span>◆</span></div>
+
+      <!-- 行为法则库 -->
+      <div class="cultivation-section-title">藏经阁 · 法门修习</div>
+      <div id="laws-container"></div>
+
+      <div class="divider"><span>◆</span></div>
+
+      <!-- 道途试炼 -->
+      <div class="cultivation-section-title">天道试炼里程碑</div>
+      <div id="trials-container"></div>
+
+      <div class="divider"><span>◆</span></div>
+
+      <!-- 周修行日志 -->
+      <div class="cultivation-section-title">历练流转</div>
+      <div id="weekly-log-container"></div>
+
+      <!-- AI 参悟面板 -->
+      <div class="ai-btn-row" style="margin-top:1rem;">
+        <button class="ai-btn" onclick="triggerAIPrompt()">◎ 生成天道回音</button>
+      </div>
+      <div class="ai-panel" id="ai-panel">
+        <div class="ai-prompt-box" id="ai-prompt-box"></div>
+        <div class="ai-btn-row">
+          <button class="ai-btn" onclick="copyAIPrompt()">拓印至剪贴板</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 试炼编辑弹层（天道修行系统） -->
+  <div class="overlay" id="cvTrialEditor">
+    <div class="overlay-box">
+      <p id="cvTrialEditorTitle">新增试炼</p>
+      <input type="text" id="cvTrialTitleInput" placeholder="试炼名称" maxlength="30">
+      <textarea id="cvTrialNodesInput" rows="4" placeholder="节点名称（每行一个）" style="display:block;width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);font-family:inherit;font-size:16px;text-align:left;padding:0.7rem 1rem;margin-bottom:1.2rem;letter-spacing:0.05em;line-height:1.8;outline:none;resize:none;border-radius:0;-webkit-appearance:none;"></textarea>
+      <input type="hidden" id="cvTrialEditId">
+      <input type="hidden" id="cvTrialNodeEditId">
+      <input type="hidden" id="cvTrialEditMode" value="addTrial">
+      <div class="btn-row">
+        <button id="cvTrialEditorCancel">取 消</button>
+        <button id="cvTrialEditorConfirm">确 认</button>
+      </div>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <span class="nav-item active" data-page="main">主页</span>
+    <span class="nav-item" data-page="trials">试炼</span>
+    <span class="nav-item" data-page="log">日志</span>
+    <span class="nav-item" data-page="river">时间长河</span>
+    <span class="nav-item" data-page="cultivation">修行</span>
+  </nav>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js"></script>
+<script>
+(function() {
+  'use strict';
+
+  const STORAGE_KEY = 'reality_online_v4';
+
+  /* ══ 境界配置（含叙事文字）══ */
+  const REALMS = [
+    { name: '迷途者', min: 0,    motto: '路在何方，尚未可知',          greeting: '旅途的起点往往是迷雾' },
+    { name: '寻路者', min: 100,  motto: '已踏出第一步，方向渐明',      greeting: '你已找到自己的方向' },
+    { name: '见证者', min: 300,  motto: '以眼为镜，照见世界本相',      greeting: '你开始见证自己的改变' },
+    { name: '执灯人', min: 600,  motto: '执一盏灯，照亮前路与他人',    greeting: '你的光芒已能照耀他人' },
+    { name: '远行者', min: 1000, motto: '山川皆踏遍，此心即故乡',      greeting: '远行者，山河已在你脚下' }
+  ];
+
+  const ATTR_LABELS = { body: '体魄', knowledge: '学识', skill: '技艺', bond: '联结' };
+
+  /* ══ 印记配置 ══ */
+  const SIGILS = [
+    { id: 'first_step',    name: '初踏征途', desc: '开启修行之旅',           glyph: '✦' },
+    { id: 'streak_7',      name: '七日不息', desc: '连续修行满七日',         glyph: '◈' },
+    { id: 'streak_30',     name: '三十日道心', desc: '连续修行三十日',        glyph: '⬡' },
+    { id: 'xp_100',        name: '百步穿杨', desc: '总修为突破100',          glyph: '⟐' },
+    { id: 'xp_500',        name: '五百修行', desc: '总修为突破500',          glyph: '⬟' },
+    { id: 'xp_1000',       name: '千锤百炼', desc: '总修为突破1000',         glyph: '✦' },
+    { id: 'body_40',       name: '体魄超群', desc: '体魄达到40',             glyph: '♞' },
+    { id: 'knowledge_40',  name: '学识渊博', desc: '学识达到40',             glyph: '✧' },
+    { id: 'skill_40',      name: '技艺精湛', desc: '技艺达到40',             glyph: '⚒' },
+    { id: 'bond_40',       name: '联结深厚', desc: '联结达到40',             glyph: '⚭' },
+    { id: 'first_milestone', name: '刻痕留印', desc: '首次记录里程碑日记',   glyph: '◈' },
+    { id: 'first_trial',   name: '试炼勇者', desc: '完成首个试炼',           glyph: '⚔' },
+    { id: 'trial_3',       name: '三战成名', desc: '完成三个试炼',           glyph: '☰' },
+    { id: 'diary_7',       name: '七日录心', desc: '累计书写七篇日记',       glyph: '✎' },
+    { id: 'active_14',     name: '十四日行', desc: '累计活跃十四天',         glyph: '◎' }
+  ];
+
+  function checkSigils() {
+    if (!data.sigils) data.sigils = {};
+    var newlyEarned = [];
+    SIGILS.forEach(function(s) {
+      if (data.sigils[s.id]) return;
+      var earned = false;
+      var d = data;
+      switch (s.id) {
+        case 'first_step':    earned = d.initialized; break;
+        case 'streak_7':      earned = (d.streak && d.streak.count >= 7); break;
+        case 'streak_30':     earned = (d.streak && d.streak.count >= 30); break;
+        case 'xp_100':        earned = totalXP() >= 100; break;
+        case 'xp_500':        earned = totalXP() >= 500; break;
+        case 'xp_1000':       earned = totalXP() >= 1000; break;
+        case 'body_40':       earned = (d.attrs.body || 0) >= 40; break;
+        case 'knowledge_40':  earned = (d.attrs.knowledge || 0) >= 40; break;
+        case 'skill_40':      earned = (d.attrs.skill || 0) >= 40; break;
+        case 'bond_40':       earned = (d.attrs.bond || 0) >= 40; break;
+        case 'first_milestone': earned = Object.values(d.diaries||{}).some(function(dd) { return dd.milestone; }); break;
+        case 'first_trial':   earned = (d.trials||[]).some(function(t) { return t.current >= t.target; }); break;
+        case 'trial_3':       earned = (d.trials||[]).filter(function(t) { return t.current >= t.target; }).length >= 3; break;
+        case 'diary_7':       earned = Object.keys(d.diaries||{}).length >= 7; break;
+        case 'active_14':     earned = Object.keys(d.history||{}).length >= 14; break;
+      }
+      if (earned) {
+        data.sigils[s.id] = getTodayString();
+        newlyEarned.push(s);
+      }
+    });
+    if (newlyEarned.length > 0) {
+      save();
+      newlyEarned.forEach(function(s, i) {
+        setTimeout(function() {
+          showToast('⟐ 获得印记：' + s.name + ' — ' + s.desc);
+        }, i * 400);
+      });
+    }
+    return newlyEarned;
+  }
+
+  function renderSigils() {
+    var grid = $('#sigilsGrid');
+    if (!grid) return;
+    var today = getTodayString();
+    grid.innerHTML = '';
+    SIGILS.forEach(function(s) {
+      var earned = !!(data.sigils && data.sigils[s.id]);
+      var earnedToday = earned && data.sigils[s.id] === today;
+      var div = document.createElement('div');
+      div.className = 'sigil ' + (earned ? 'earned' + (earnedToday ? ' just-earned' : '') : 'locked');
+      div.innerHTML = '<span>' + s.glyph + '</span>' +
+        '<div class="sigil-tooltip">' +
+          '<div class="sigil-tooltip-name">' + s.name + '</div>' +
+          '<div>' + s.desc + '</div>' +
+          (earned ? '<div class="sigil-tooltip-date">' + (data.sigils[s.id] || '') + '</div>' : '') +
+        '</div>';
+      grid.appendChild(div);
+    });
+  }
+
+  /* ══ 时段问候语 ══ */
+  function getTimedGreeting(realmName, streakCount) {
+    const h = new Date().getHours();
+    const period = h < 6 ? '夜深了' : h < 11 ? '清晨好' : h < 14 ? '午间安' : h < 18 ? '午后好' : h < 22 ? '夜色将至' : '深夜了';
+    return `第 ${streakCount} 日  ·  ${realmName}  ·  ${period}`;
+  }
+
+  const pages = { main: 'page-main', trials: 'page-trials', log: 'page-log', river: 'page-river', cultivation: 'page-cultivation' };
+  var currentPage = 'main';
+
+  /* ══ 数据结构 ══ */
+  function createDefaultData() {
+    return {
+      name: '无名者',
+      attrs: { body: 0, knowledge: 0, skill: 0, bond: 0 },
+      trials: [
+        { name: 'CET4',   target: 710, unit: '',   current: 0 },
+        { name: '数据结构', target: 100, unit: '',   current: 0 },
+        { name: '减脂目标', target: 10,  unit: 'kg', current: 0 }
+      ],
+      logs: [],
+      diaries: {},      // { 'YYYY-MM-DD': { text, milestone, milestoneNote } }
+      sigils:  {},      // { sigilId: earnedDate }
+      intent: {},       // { date, text, done }
+      history: {},
+      streak: { count: 0, lastDate: '' },
+      initialized: false
+    };
+  }
+
+  function loadData() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const d = JSON.parse(raw);
+        if (!d.diaries) d.diaries = {};
+        if (!d.intent)  d.intent  = {};
+        if (!d.sigils)  d.sigils  = {};
+        return d;
+      }
+    } catch(e) {}
+    return createDefaultData();
+  }
+
+  let saveTimeout = null;
+  function save() {
+    if (saveTimeout) clearTimeout(saveTimeout);
+    saveTimeout = setTimeout(() => {
+      try {
+        const serializedData = JSON.stringify(data);
+        if (serializedData.length > 4 * 1024 * 1024) {
+          console.warn("[性能预警] 存档数据已逼近 4MB 临界值，请考虑压缩日志或清理历史快照！");
+        }
+        localStorage.setItem(STORAGE_KEY, serializedData);
+      } catch (e) {
+        console.error('[崩溃规避] LocalStorage 写入失败，可能已超出浏览器 5MB 限制！', e);
+      }
+    }, 300);
+  }
+
+  var data = loadData();
+  var prevRealm = '';
+  var currentAttr = null;
+  var chartInstance = null;
+
+  function $(s)  { return document.querySelector(s); }
+  function $$(s) { return document.querySelectorAll(s); }
+
+  /* ══ 时间工具 ══ */
+  function getTodayString() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  }
+  function getTimeString() {
+    const d = new Date();
+    return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+  }
+
+  /* ══ 连续打卡 ══ */
+  function updateStreak() {
+    const today = getTodayString();
+    if (!data.streak) data.streak = { count: 0, lastDate: '' };
+    if (data.streak.lastDate === today) return;
+    if (data.streak.lastDate) {
+      const diff = Math.ceil(Math.abs(new Date(today) - new Date(data.streak.lastDate)) / 86400000);
+      if (diff === 1) { data.streak.count += 1; }
+      else            { data.streak.count = 1; showToast('修行中断，从头再来'); }
+    } else { data.streak.count = 1; }
+    data.streak.lastDate = today;
+    save();
+  }
+
+  /* ══ 日志推送 ══ */
+  function pushLog(type, text, change, attrKey, rawAmount) {
+    attrKey   = attrKey   || '';
+    rawAmount = rawAmount || 0;
+    const today = getTodayString();
+    const time  = getTimeString();
+    if (!data.logs) data.logs = [];
+    data.logs.unshift({
+      id: Date.now() + Math.random().toString(36).substr(2,4),
+      date: today, time: time, type: type,
+      text: text, change: change,
+      attrKey: attrKey, rawAmount: rawAmount
+    });
+    syncHistorySnapshot(today);
+    save();
+  }
+
+  /* ══ 历史快照 ══ */
+  function syncHistorySnapshot(dateStr) {
+    if (!data.history) data.history = {};
+    data.history[dateStr] = {
+      body:      data.attrs.body,
+      knowledge: data.attrs.knowledge,
+      skill:     data.attrs.skill,
+      bond:      data.attrs.bond,
+      total:     totalXP()
+    };
+  }
+
+  function totalXP() {
+    return (data.attrs.body||0)+(data.attrs.knowledge||0)+(data.attrs.skill||0)+(data.attrs.bond||0);
+  }
+
+  function getRealm(total) {
+    var r = REALMS[0];
+    for (var i = 0; i < REALMS.length; i++) { if (total >= REALMS[i].min) r = REALMS[i]; }
+    return r;
+  }
+
+  /* ══════════════════════════════════════════
+     渲染总入口
+  ══════════════════════════════════════════ */
+  function renderAll() {
+    checkSigils();
+    renderGreeting();
+    renderIntent();
+    renderHero();
+    renderProfileStats();
+    renderSigils();
+    renderAttrs();
+    renderTrials();
+    renderLogs();
+    renderRiver();
+    renderMemoryBanner();
+  }
+
+  /* ── 入境欢迎语 ── */
+  function renderGreeting() {
+    const streak = (data.streak && data.streak.count) || 1;
+    const realm  = getRealm(totalXP());
+    $('#greetingText').textContent = getTimedGreeting(realm.name, streak);
+
+    if (data.streak && data.streak.count > 0) {
+      $('#signInStatus').textContent = '连续修行 ' + data.streak.count + ' 日';
+      $('#signInStatus').style.color = 'var(--text)';
+    } else {
+      $('#signInStatus').textContent = '修行中断';
+      $('#signInStatus').style.color = 'var(--text-off)';
+    }
+  }
+
+  /* ── 今日意图 ── */
+  function renderIntent() {
+    const today = getTodayString();
+    const intent = data.intent;
+    const display = $('#intentDisplay');
+    const doneBtn = $('#intentDoneBtn');
+
+    if (intent && intent.date === today && intent.text) {
+      display.textContent = intent.text;
+      display.classList.toggle('done', !!intent.done);
+      doneBtn.style.display = intent.done ? 'none' : 'inline';
+      doneBtn.textContent = '已完成';
+    } else {
+      display.textContent = '＋ 设定今日意图';
+      display.classList.remove('done');
+      doneBtn.style.display = 'none';
+    }
+  }
+
+  /* ── 角色 ── */
+  function renderHero() {
+    $('#heroName').textContent = data.name;
+    renderRealm(true);
+  }
+
+  function renderRealm(isInit) {
+    const realm = getRealm(totalXP());
+    const realmEl = $('#heroRealm');
+    const mottoEl = $('#heroMotto');
+    realmEl.textContent = realm.name;
+    mottoEl.textContent = realm.motto;
+    // 渐显 motto
+    if (mottoEl.style.opacity === '' || mottoEl.style.opacity === '0') {
+      setTimeout(() => { mottoEl.style.opacity = '0.8'; }, 200);
+    }
+    if (!isInit && prevRealm && realm.name !== prevRealm) {
+      triggerBreakthroughCeremony(realm.name, realm.motto);
+    }
+    prevRealm = realm.name;
+  }
+
+  /* ── 角色档案统计 ── */
+  function renderProfileStats() {
+    var elStreak  = $('#profStreak');
+    var elDiaries = $('#profDiaries');
+    var elTrials  = $('#profTrials');
+    var elSigils  = $('#profSigils');
+    if (!elStreak) return;
+    elStreak.textContent  = (data.streak && data.streak.count) || 0;
+    elDiaries.textContent = Object.keys(data.diaries || {}).length;
+    elTrials.textContent  = (data.trials || []).filter(function(t) { return t.current >= t.target; }).length;
+    elSigils.textContent  = Object.keys(data.sigils || {}).length;
+  }
+
+  /* ── 属性卡 ── */
+  function renderAttrs() {
+    var MAX = 200;
+    $$('.attr-card').forEach(function(card) {
+      var key = card.dataset.attr;
+      var val = data.attrs[key] || 0;
+      card.querySelector('.attr-value').textContent = val;
+      card.querySelector('.attr-bar-fill').style.width = Math.min(val / MAX * 100, 100) + '%';
+    });
+  }
+
+  /* ── 旅途记忆横幅 ── */
+  function renderMemoryBanner() {
+    const entries = getMemoryEntries();
+    if (entries.length === 0) {
+      $('#memoryBanner').classList.remove('visible');
+      return;
+    }
+    showRandomMemory(entries);
+    $('#memoryBanner').classList.add('visible');
+    gsap.fromTo('#memoryBanner', { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.5, delay: 0.3 });
+  }
+
+  function getMemoryEntries() {
+    const today = getTodayString();
+    const entries = [];
+    // 日记条目
+    Object.entries(data.diaries || {}).forEach(([date, diary]) => {
+      if (date !== today && diary.text) {
+        entries.push({ type: 'diary', date, text: diary.text, milestone: diary.milestone, milestoneNote: diary.milestoneNote });
+      }
+    });
+    // 日志条目
+    (data.logs || []).forEach(log => {
+      if (log.date !== today && log.text) {
+        entries.push({ type: 'log', date: log.date, text: log.text });
+      }
+    });
+    return entries;
+  }
+
+  function showRandomMemory(entries) {
+    if (!entries || entries.length === 0) return;
+    const e = entries[Math.floor(Math.random() * entries.length)];
+    const label = e.milestone ? '⟐ 里程碑记忆' : '旅 途 记 忆';
+    $('#memoryBanner').querySelector('.memory-banner-label').textContent = label;
+    $('#memoryText').textContent = e.text.length > 80 ? e.text.slice(0,80) + '…' : e.text;
+    $('#memoryDate').textContent = e.date;
+  }
+
+  /* ── 试炼 ── */
+  function renderTrials() {
+    var list = $('#trial-list'); list.innerHTML = '';
+    if (!data.trials) data.trials = [];
+    data.trials.forEach(function(t, i) {
+      var pct = t.target > 0 ? Math.min(t.current / t.target * 100, 100).toFixed(1) : 0;
+      var isComplete = parseFloat(pct) >= 100;
+      var card = document.createElement('div');
+      card.className = 'trial-card' + (isComplete ? ' completed' : '');
+      card.innerHTML = `
+        <div class="trial-card-header">
+          <span class="trial-card-title">${t.name}</span>
+          <span class="trial-card-stats">${t.current} / ${t.target} ${t.unit||''}</span>
+        </div>
+        <div class="trial-bar"><div class="trial-bar-fill${isComplete?' full':''}" style="width:${pct}%"></div></div>
+        <div class="trial-actions">
+          ${isComplete
+            ? `<span class="trial-completed-badge">试炼完成</span>`
+            : `<button class="trial-btn" data-action="progress" data-idx="${i}">更新进度</button>`
+          }
+          <button class="trial-btn" data-action="edit" data-idx="${i}">编辑</button>
+          <button class="trial-delete" data-action="delete" data-idx="${i}">删除</button>
+        </div>`;
+      list.appendChild(card);
+      gsap.fromTo(card, { opacity: 0, x: -12 }, { opacity: 1, x: 0, duration: 0.35, delay: i * 0.06 });
+    });
+    list.querySelectorAll('[data-action]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        var idx = parseInt(btn.dataset.idx);
+        if (btn.dataset.action === 'progress') openTrialProgress(idx);
+        if (btn.dataset.action === 'edit')     openTrialEditor(idx);
+        if (btn.dataset.action === 'delete')   deleteTrial(idx);
+      });
+    });
+  }
+
+  /* ── 日志 ── */
+  function renderLogs() {
+    const area  = $('#log-content-area');
+    const empty = $('#logEmptyView');
+    area.innerHTML = '';
+
+    const hasLogs    = data.logs && data.logs.length > 0;
+    const hasDiaries = data.diaries && Object.keys(data.diaries).length > 0;
+    if (!hasLogs && !hasDiaries) {
+      area.style.display = 'none'; empty.style.display = 'flex'; return;
+    }
+    area.style.display = 'flex'; empty.style.display = 'none';
+
+    // 合并所有日期
+    const allDates = new Set();
+    (data.logs || []).forEach(l => allDates.add(l.date));
+    Object.keys(data.diaries || {}).forEach(d => allDates.add(d));
+    const sortedDates = Array.from(allDates).sort((a,b) => new Date(b) - new Date(a));
+
+    sortedDates.forEach((date, di) => {
+      const diary    = (data.diaries || {})[date];
+      const dayLogs  = (data.logs || []).filter(l => l.date === date);
+      const hasMilestone = diary && diary.milestone;
+
+      const dayBox = document.createElement('div');
+      dayBox.className = 'log-day-group' + (hasMilestone ? ' has-milestone' : '');
+
+      // 日期标题行
+      let headerHtml = `<div class="log-day-header">
+        <h3 class="log-day-title">${date}</h3>
+        ${hasMilestone ? `<span class="log-milestone-tag">⟐ ${diary.milestoneNote || '里程碑'}</span>` : ''}
+      </div>`;
+
+      // 日记内容
+      let diaryHtml = '';
+      if (diary && diary.text) {
+        diaryHtml = `<div class="log-diary-entry">${diary.text}</div>`;
+      }
+
+      // 日志条目
+      let itemsHtml = '';
+      dayLogs.forEach(log => {
+        itemsHtml += `
+          <div class="log-item" data-id="${log.id}">
+            <span class="log-time">${log.time}</span>
+            <span class="log-content">${log.text}</span>
+            <span class="log-change">${log.change}</span>
+            <button class="item-delete-btn" title="删除此记录并退回属性">✕</button>
+          </div>`;
+      });
+
+      dayBox.innerHTML = headerHtml + diaryHtml + itemsHtml;
+      area.appendChild(dayBox);
+
+      // 入场动画
+      gsap.fromTo(dayBox, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.4, delay: di * 0.04 });
+    });
+
+    area.querySelectorAll('.item-delete-btn').forEach(btn => {
+      btn.addEventListener('click', function() {
+        const itemId = btn.parentElement.dataset.id;
+        deleteLogItem(itemId);
+      });
+    });
+  }
+
+  function deleteLogItem(id) {
+    const index = data.logs.findIndex(item => item.id === id);
+    if (index === -1) {
+      console.warn(`[警告] 未找到 ID 为 ${id} 的历练日志`);
+      return;
+    }
+    const targetLog = data.logs[index];
+    const targetDate = targetLog.date;
+    if (!confirm(`确定抹除此条记录吗？\n「${targetLog.text}」\n对应属性点将被回滚扣除。`)) return;
+    // 回滚当前属性
+    if (targetLog.type === 'attr' && targetLog.attrKey && targetLog.rawAmount) {
+      data.attrs[targetLog.attrKey] = Math.max(0, (data.attrs[targetLog.attrKey]||0) - targetLog.rawAmount);
+    }
+    data.logs.splice(index, 1);
+    // 安全修剪历史快照，而非用今日属性覆盖过去
+    if (typeof updateHistorySnapshotOnDelete === 'function') {
+      updateHistorySnapshotOnDelete(targetDate, targetLog);
+    }
+    save();
+    renderAll();
+    showToast('因果已逆转，记录已抹去');
+  }
+
+  function updateHistorySnapshotOnDelete(dateStr, deletedLog) {
+    if (!data.history || !data.history[dateStr]) return;
+    // 在原快照基础上扣减该日志贡献的属性值，而非用今日属性覆盖
+    if (deletedLog.attrKey && deletedLog.rawAmount && data.history[dateStr][deletedLog.attrKey] !== undefined) {
+      data.history[dateStr][deletedLog.attrKey] = Math.max(0, data.history[dateStr][deletedLog.attrKey] - deletedLog.rawAmount);
+    }
+    // 如果该日已无任何日志，清除该日快照防止留空
+    const hasLogsOnDate = (data.logs || []).some(l => l.date === dateStr);
+    if (!hasLogsOnDate) delete data.history[dateStr];
+  }
+
+  /* ── 时间长河 ── */
+  function renderRiver() {
+    const area     = $('#river-content-area');
+    const empty    = $('#riverEmptyView');
+    const timeline = $('#riverTimeline');
+    timeline.innerHTML = '';
+
+    const hasHistory = data.history && Object.keys(data.history).length > 0;
+    const hasDiaries = data.diaries && Object.keys(data.diaries).length > 0;
+    if (!hasHistory && !hasDiaries) {
+      area.style.display = 'none'; empty.style.display = 'flex'; return;
+    }
+    area.style.display = 'block'; empty.style.display = 'none';
+
+    // 合并日期集合
+    const allDates = new Set([
+      ...Object.keys(data.history || {}),
+      ...Object.keys(data.diaries || {})
+    ]);
+    const sortedDates = Array.from(allDates).sort((a,b) => new Date(b) - new Date(a));
+
+    sortedDates.forEach((date, di) => {
+      const node   = (data.history || {})[date];
+      const diary  = (data.diaries || {})[date];
+      const isMile = diary && diary.milestone;
+
+      const div = document.createElement('div');
+      div.className = 'river-node' + (isMile ? ' is-milestone' : '');
+
+      let milestoneHtml = '';
+      if (isMile) {
+        milestoneHtml = `<div class="river-milestone-label milestone-glow">⟐ ${diary.milestoneNote || '里程碑'}</div>`;
+      }
+      let diaryHtml = '';
+      if (diary && diary.text) {
+        const snippet = diary.text.length > 60 ? diary.text.slice(0,60)+'…' : diary.text;
+        diaryHtml = `<div class="river-diary-snippet">${snippet}</div>`;
+      }
+      let statsHtml = '';
+      if (node) {
+        statsHtml = `<div class="river-summary">修为总计 ${node.total}</div>
+          <div class="river-details">体魄 ${node.body} · 学识 ${node.knowledge} · 技艺 ${node.skill} · 联结 ${node.bond}</div>`;
+      }
+
+      div.innerHTML = `
+        <div class="river-header">
+          <div class="river-date">${date}</div>
+          <button class="item-delete-btn river-node-delete" data-date="${date}" title="删除该日节点" style="margin-top:-4px;">✕</button>
+        </div>
+        ${milestoneHtml}${diaryHtml}${statsHtml}`;
+      timeline.appendChild(div);
+      gsap.fromTo(div, { opacity: 0, x: -10 }, { opacity: 1, x: 0, duration: 0.38, delay: di * 0.04 });
+    });
+
+    timeline.querySelectorAll('.river-node-delete').forEach(btn => {
+      btn.addEventListener('click', function() {
+        const d = btn.dataset.date;
+        if (confirm(`要删除 ${d} 的长河节点吗？（这不会改变目前的属性值）`)) {
+          delete data.history[d];
+          delete data.diaries[d];
+          save(); renderRiver(); showToast('历史长河已被修剪');
+        }
+      });
+    });
+
+  }
+
+  /* ── 折线图 ── */
+  function initRiverChart() {
+    const chartDom = $('#historyChart');
+    if (!chartDom) return;
+    if (chartDom.offsetWidth === 0 || chartDom.offsetHeight === 0) return;
+    if (chartInstance) chartInstance.dispose();
+    chartInstance = echarts.init(chartDom);
+    const dates = Object.keys(data.history||{}).sort((a,b)=>new Date(a)-new Date(b));
+    if (dates.length === 0) return;
+    const bodyData=[], knowData=[], skillData=[], bondData=[];
+    dates.forEach(d => {
+      bodyData.push(data.history[d].body||0);
+      knowData.push(data.history[d].knowledge||0);
+      skillData.push(data.history[d].skill||0);
+      bondData.push(data.history[d].bond||0);
+    });
+    chartInstance.setOption({
+      backgroundColor: 'transparent',
+      tooltip: { trigger: 'axis', backgroundColor: '#12110e', borderColor: '#1c1915', textStyle: { color: '#b0a088', fontSize: 10 } },
+      grid: { left: '4%', right: '4%', top: '12%', bottom: '12%', containLabel: true },
+      xAxis: { type: 'category', data: dates, axisLine: { lineStyle: { color: '#3a342b' } }, axisLabel: { color: '#675e4e', fontSize: 9 } },
+      yAxis: { type: 'value', splitLine: { lineStyle: { color: '#1c1915' } }, axisLabel: { color: '#675e4e', fontSize: 9 } },
+      series: [
+        { name: '体魄', type: 'line', data: bodyData,  smooth: true, showSymbol: false, itemStyle: { color: '#9b8a64' } },
+        { name: '学识', type: 'line', data: knowData,  smooth: true, showSymbol: false, itemStyle: { color: '#b0a088' } },
+        { name: '技艺', type: 'line', data: skillData, smooth: true, showSymbol: false, itemStyle: { color: '#675e4e' } },
+        { name: '联结', type: 'line', data: bondData,  smooth: true, showSymbol: false, itemStyle: { color: '#d4c3a3' } }
+      ]
+    });
+  }
+
+  /* ── 热力图 ── */
+  var heatmapInstance = null;
+  function initHeatmapChart() {
+    var chartDom = $('#heatmapChart');
+    if (!chartDom) return;
+
+    // 容器不可见（父页面隐藏中）时跳过，避免 ECharts 拿到 0×0 尺寸
+    if (chartDom.offsetWidth === 0 || chartDom.offsetHeight === 0) return;
+
+    // 收集每日活跃数据 — 只算日志+日记，不同时算 history（与日志 1:1 重复）
+    var activityMap = {};
+    (data.logs || []).forEach(function(l) {
+      activityMap[l.date] = (activityMap[l.date] || 0) + 1;
+    });
+    Object.keys(data.diaries || {}).forEach(function(d) {
+      activityMap[d] = (activityMap[d] || 0) + 3;
+    });
+
+    var heatData = Object.entries(activityMap).map(function(e) {
+      return [e[0], Math.min(e[1], 5)];
+    });
+
+    if (heatData.length === 0) {
+      if (heatmapInstance) { heatmapInstance.dispose(); heatmapInstance = null; }
+      return;
+    }
+
+    // 日期范围：从 3 个月前 1 号到今天
+    var today = new Date();
+    var rangeEnd = today.toISOString().split('T')[0];
+    var rangeStart = new Date(today.getFullYear(), today.getMonth() - 3, 1).toISOString().split('T')[0];
+
+    if (heatmapInstance) heatmapInstance.dispose();
+    heatmapInstance = echarts.init(chartDom);
+    heatmapInstance.setOption({
+      backgroundColor: 'transparent',
+      tooltip: {
+        formatter: function(p) { return p.data[0] + '<br/>修行痕迹: ' + p.data[1]; },
+        backgroundColor: '#12110e', borderColor: '#1c1915',
+        textStyle: { color: '#b0a088', fontSize: 10 }
+      },
+      visualMap: {
+        min: 0, max: 5,
+        calculable: false,
+        orient: 'horizontal',
+        left: 'center', bottom: 0,
+        inRange: { color: ['#1c1915','#2d2820','#4a4035','#675e4e','#9b8a64','#d4c3a3'] },
+        show: false
+      },
+      calendar: {
+        range: [rangeStart, rangeEnd],
+        cellSize: ['auto', 16],
+        dayLabel: { fontSize: 7, color: '#675e4e' },
+        monthLabel: { fontSize: 8, color: '#675e4e' },
+        itemStyle: { color: '#1c1915', borderColor: '#0b0a09', borderWidth: 2, borderRadius: 2 },
+        splitLine: { lineStyle: { color: '#0b0a09' } },
+        yearLabel: { show: false }
+      },
+      series: [{
+        type: 'heatmap',
+        coordinateSystem: 'calendar',
+        data: heatData,
+        emphasis: { itemStyle: { shadowBlur: 8, shadowColor: 'rgba(212,195,163,0.4)' } }
+      }]
+    });
+  }
+
+  /* ══════════════════════════════════════════
+     周/月回望
+  ══════════════════════════════════════════ */
+  function showRecap(mode) {
+    const today = new Date();
+    let startDate, label;
+    if (mode === 'week') {
+      const d = new Date(today); d.setDate(d.getDate() - 6);
+      startDate = d; label = '本周';
+    } else {
+      const d = new Date(today); d.setDate(1);
+      startDate = d; label = '本月';
+    }
+
+    // 筛选范围内的历史
+    const todayStr = today.toISOString().split('T')[0];
+    const startStr = startDate.toISOString().split('T')[0];
+    const rangeKeys = Object.keys(data.history||{}).filter(k => k >= startStr && k <= todayStr);
+    const rangeLogs = (data.logs||[]).filter(l => l.date >= startStr && l.date <= todayStr);
+    const rangeDiaries = Object.entries(data.diaries||{}).filter(([k]) => k >= startStr && k <= todayStr);
+    const milestones = rangeDiaries.filter(([,v]) => v.milestone);
+
+    if (rangeKeys.length === 0 && rangeLogs.length === 0) {
+      showToast('这段旅途尚无记录'); return;
+    }
+
+    // 统计 XP 增量
+    const sortedKeys = rangeKeys.sort((a,b)=>new Date(a)-new Date(b));
+    const startSnap  = sortedKeys.length > 0 ? data.history[sortedKeys[0]] : null;
+    const endSnap    = sortedKeys.length > 0 ? data.history[sortedKeys[sortedKeys.length-1]] : null;
+    const xpGain     = endSnap && startSnap ? endSnap.total - startSnap.total : 0;
+    const activeDays = rangeKeys.length;
+
+    // 文案生成
+    const taglines = [
+      `这段旅途，你跋涉了 ${xpGain} 步`,
+      `共修行 ${activeDays} 日，岁月不负`,
+      `${activeDays} 个日落，${xpGain} 点成长`,
+      `路虽不平，你仍在前行`
+    ];
+    const tagline = taglines[Math.floor(Math.random() * taglines.length)];
+
+    // 各维度增量
+    let bodyGain=0, knowGain=0, skillGain=0, bondGain=0;
+    if (startSnap && endSnap) {
+      bodyGain  = endSnap.body      - startSnap.body;
+      knowGain  = endSnap.knowledge - startSnap.knowledge;
+      skillGain = endSnap.skill     - startSnap.skill;
+      bondGain  = endSnap.bond      - startSnap.bond;
+    }
+
+    // 高亮事件
+    let highlights = '';
+    if (milestones.length > 0) {
+      highlights += milestones.map(([d, v]) => `⟐ ${d}  ${v.milestoneNote || '里程碑'}`).join('\n') + '\n';
+    }
+    const completedTrials = (data.trials||[]).filter(t => t.current >= t.target);
+    if (completedTrials.length > 0) {
+      highlights += completedTrials.map(t => `✦ 试炼完成：${t.name}`).join('\n') + '\n';
+    }
+    if (!highlights) highlights = '平静而稳定的一段旅途。';
+
+    // 填充弹层
+    const fmt = (n) => (n >= 0 ? '+' : '') + n;
+    $('#recapPeriod').textContent = label;
+    $('#recapTagline').textContent = tagline;
+    $('#recapStats').innerHTML = `
+      <div class="recap-stat"><div class="recap-stat-label">总修为增长</div><div class="recap-stat-value">${fmt(xpGain)}</div></div>
+      <div class="recap-stat"><div class="recap-stat-label">活跃天数</div><div class="recap-stat-value">${activeDays}</div></div>
+      <div class="recap-stat"><div class="recap-stat-label">体魄 / 学识</div><div class="recap-stat-value">${fmt(bodyGain)} / ${fmt(knowGain)}</div></div>
+      <div class="recap-stat"><div class="recap-stat-label">技艺 / 联结</div><div class="recap-stat-value">${fmt(skillGain)} / ${fmt(bondGain)}</div></div>
+    `;
+    $('#recapHighlights').textContent = highlights;
+    openOverlay('recapOverlay');
+  }
+
+  /* ══════════════════════════════════════════
+     Toast / Overlay
+  ══════════════════════════════════════════ */
+  function showToast(msg) {
+    var t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+    var container = $('#toastContainer');
+    container.appendChild(t);
+    gsap.fromTo(t, { opacity: 0, y: 14, scale: 0.94 }, { opacity: 1, y: 0, scale: 1, duration: 0.45, ease: 'back.out(1.3)' });
+    var dismiss = function() {
+      gsap.to(t, { opacity: 0, y: -8, scale: 0.96, duration: 0.3, ease: 'power2.in', onComplete: function() { t.remove(); } });
+    };
+    setTimeout(dismiss, 2800);
+    t.addEventListener('click', function() { gsap.killTweensOf(t); dismiss(); });
+  }
+
+  function openOverlay(id)  { $('#'+id).classList.add('show'); }
+  function closeOverlay(id) { $('#'+id).classList.remove('show'); }
+
+  /* ══════════════════════════════════════════
+     名字编辑
+  ══════════════════════════════════════════ */
+  function openNameEditor() {
+    $('#nameInput').value = data.name === '无名者' ? '' : data.name;
+    openOverlay('nameEditor'); setTimeout(() => $('#nameInput').focus(), 50);
+  }
+  function confirmName() {
+    var v = $('#nameInput').value.trim(); data.name = v || '无名者'; save();
+    $('#heroName').textContent = data.name; closeOverlay('nameEditor');
+  }
+
+  /* ══════════════════════════════════════════
+     属性 XP
+  ══════════════════════════════════════════ */
+  function openXPEditor(attrKey) {
+    currentAttr = attrKey;
+    $('#xpEditorTitle').textContent = '记录' + ATTR_LABELS[attrKey] + '成长';
+    $('#xpInput').value = ''; $('#xpAmount').value = 1;
+    openOverlay('xpEditor'); setTimeout(() => $('#xpInput').focus(), 50);
+  }
+  function confirmXP() {
+    var amt  = parseInt($('#xpAmount').value) || 1;
+    var note = $('#xpInput').value.trim() || `精进修行了${ATTR_LABELS[currentAttr]}`;
+    data.attrs[currentAttr] = (data.attrs[currentAttr]||0) + amt;
+    updateStreak();
+    pushLog('attr', note, `+${amt} ${ATTR_LABELS[currentAttr]}`, currentAttr, amt);
+    renderAll(); closeOverlay('xpEditor');
+    showToast(ATTR_LABELS[currentAttr] + ' +' + amt);
+  }
+
+  /* ══════════════════════════════════════════
+     今日意图
+  ══════════════════════════════════════════ */
+  function openIntentEditor() {
+    const today = getTodayString();
+    const existing = (data.intent && data.intent.date === today) ? data.intent.text : '';
+    $('#intentInput').value = existing || '';
+    openOverlay('intentEditor'); setTimeout(() => $('#intentInput').focus(), 50);
+  }
+  function confirmIntent() {
+    const v = $('#intentInput').value.trim();
+    if (!v) { closeOverlay('intentEditor'); return; }
+    data.intent = { date: getTodayString(), text: v, done: false };
+    save(); renderIntent(); closeOverlay('intentEditor');
+    showToast('誓言已立，愿君践行');
+  }
+  function markIntentDone() {
+    if (!data.intent || !data.intent.text) return;
+    data.intent.done = true;
+    pushLog('intent', `完成了今日意图：${data.intent.text}`, '✦', '', 0);
+    save(); renderIntent(); renderLogs();
+    showToast('今日意图已完成，可喜可贺');
+  }
+
+  /* ══════════════════════════════════════════
+     旅行者日记
+  ══════════════════════════════════════════ */
+  function openDiaryEditor() {
+    const today  = getTodayString();
+    const existing = (data.diaries||{})[today];
+    $('#diaryInput').value = existing ? existing.text : '';
+    $('#diaryCharCount').textContent = $('#diaryInput').value.length;
+    const milestoneCheck = $('#diaryMilestone');
+    const milestoneNote  = $('#diaryMilestoneNote');
+    milestoneCheck.checked = existing ? !!existing.milestone : false;
+    milestoneNote.value    = existing ? (existing.milestoneNote||'') : '';
+    milestoneNote.style.display = milestoneCheck.checked ? 'block' : 'none';
+    $('#diaryEditorTitle').textContent = '今日一记 · ' + today;
+    openOverlay('diaryEditor'); setTimeout(() => $('#diaryInput').focus(), 50);
+  }
+  function confirmDiary() {
+    const text = $('#diaryInput').value.trim();
+    if (!text) { closeOverlay('diaryEditor'); return; }
+    const today     = getTodayString();
+    const isMile    = $('#diaryMilestone').checked;
+    const mileNote  = $('#diaryMilestoneNote').value.trim();
+    if (!data.diaries) data.diaries = {};
+    data.diaries[today] = { text: text, milestone: isMile, milestoneNote: mileNote || '' };
+    syncHistorySnapshot(today);
+    save();
+    realityEngine.state = realityEngine.createDefaultState();
+    realityEngine.saveUnifiedState();
+    realityEngine.syncSystemUI();
+    renderAll(); closeOverlay('diaryEditor');
+    showToast(isMile ? '里程碑已铭刻于长河之上' : '今日已留存于旅途卷轴');
+  }
+
+  /* ══════════════════════════════════════════
+     试炼
+  ══════════════════════════════════════════ */
+  var editingTrialIdx = null;
+  function openTrialEditor(idx) {
+    editingTrialIdx = (idx !== undefined) ? idx : null;
+    if (editingTrialIdx !== null) {
+      var t = data.trials[idx];
+      $('#trialName').value = t.name; $('#trialTarget').value = t.target; $('#trialUnit').value = t.unit||'';
+      $('#trialEditorTitle').textContent = '编辑试炼';
+    } else {
+      $('#trialName').value=''; $('#trialTarget').value=''; $('#trialUnit').value='';
+      $('#trialEditorTitle').textContent = '新增试炼';
+    }
+    openOverlay('trialEditor'); setTimeout(() => $('#trialName').focus(), 50);
+  }
+  function confirmTrialEditor() {
+    var name = $('#trialName').value.trim(), target = parseFloat($('#trialTarget').value), unit = $('#trialUnit').value.trim();
+    if (!name || isNaN(target) || target <= 0) { showToast('请填写名称和目标值'); return; }
+    if (editingTrialIdx !== null) {
+      data.trials[editingTrialIdx].name = name; data.trials[editingTrialIdx].target = target; data.trials[editingTrialIdx].unit = unit;
+    } else { data.trials.push({ name: name, target: target, unit: unit, current: 0 }); }
+    save(); renderTrials(); closeOverlay('trialEditor');
+  }
+  function deleteTrial(idx) {
+    if (!confirm('确认删除「'+data.trials[idx].name+'」？')) return;
+    data.trials.splice(idx,1); save(); renderTrials();
+  }
+
+  var progressTrialIdx = null;
+  function openTrialProgress(idx) {
+    progressTrialIdx = idx;
+    $('#trialProgressTitle').textContent = '更新「'+data.trials[idx].name+'」进度';
+    $('#trialProgressAmount').value = '';
+    openOverlay('trialProgress'); setTimeout(() => $('#trialProgressAmount').focus(), 50);
+  }
+  function confirmTrialProgress() {
+    var amt = parseFloat($('#trialProgressAmount').value);
+    if (isNaN(amt)) { showToast('请输入数值'); return; }
+    var t = data.trials[progressTrialIdx];
+    t.current = parseFloat((t.current + amt).toFixed(4));
+    updateStreak();
+    const wasComplete = t.current >= t.target;
+    pushLog('trial', `推进了试炼「${t.name}」`, `+${amt}${t.unit||''}`, '', 0);
+    save();
+    realityEngine.state = realityEngine.createDefaultState();
+    realityEngine.saveUnifiedState();
+    realityEngine.syncSystemUI();
+    renderAll(); closeOverlay('trialProgress');
+    if (wasComplete) showToast('试炼完成！⟐ 旅途新里程');
+    else             showToast(t.name + ' +' + amt);
+  }
+
+  /* ══════════════════════════════════════════
+     境界突破仪式
+  ══════════════════════════════════════════ */
+  function triggerBreakthroughCeremony(realmName, motto) {
+    const overlay = $('#btOverlay');
+    $('#btRealmName').textContent = realmName;
+    $('#btMotto').textContent     = motto || '';
+    overlay.style.pointerEvents  = 'all';
+
+    gsap.timeline()
+      .to(overlay, { opacity: 1, duration: 0.4 })
+      .fromTo('#btTitle',     { scale: 0.7, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.6 })
+      .fromTo('#btRealmName', { y: 40, opacity: 0 },      { y: 0, opacity: 1, duration: 0.8, ease: 'back.out(1.7)' }, '-=0.2')
+      .fromTo('#btMotto',     { y: 12, opacity: 0 },      { y: 0, opacity: 0.75, duration: 0.5 }, '-=0.3')
+      .to('#btTip',           { opacity: 0.4, duration: 0.4 });
+
+    const close = () => {
+      gsap.to(overlay, { opacity: 0, duration: 0.5, onComplete: () => { overlay.style.pointerEvents = 'none'; } });
+      overlay.removeEventListener('click', close);
+    };
+    overlay.addEventListener('click', close);
+  }
+
+  /* ══════════════════════════════════════════
+     页面切换
+  ══════════════════════════════════════════ */
+  function switchPage(key) {
+    if (key === currentPage) return;
+    var outEl = $('#'+pages[currentPage]);
+    var inEl  = $('#'+pages[key]);
+    $$('.nav-item').forEach(function(item) { item.classList.toggle('active', item.dataset.page === key); });
+    gsap.timeline()
+      .to(outEl, { opacity: 0, y: -6, duration: 0.18, ease: 'power1.in' })
+      .call(function() {
+        outEl.classList.add('hidden'); gsap.set(outEl, { opacity: 1, y: 0 });
+        inEl.classList.remove('hidden');
+        if (key === 'river') renderRiver();
+        if (key === 'log')   renderLogs();
+        if (key === 'cultivation' && typeof window.renderRealityOnlineUI === 'function') {
+          window.renderRealityOnlineUI(realityEngine.state);
+        }
+      })
+      .fromTo(inEl, { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.42, ease: 'power1.out' })
+      .call(function() {
+        // 动画完成后初始化图表——此时容器尺寸正确
+        if (key === 'river') {
+          initRiverChart(); initHeatmapChart();
+          // 追加 resize 确保容器尺寸被正确识别
+          setTimeout(() => {
+            if (chartInstance) chartInstance.resize();
+            if (heatmapInstance) heatmapInstance.resize();
+          }, 50);
+        }
+      });
+    currentPage = key;
+  }
+
+  /* ══════════════════════════════════════════
+     重置全量数据
+  ══════════════════════════════════════════ */
+  $('#resetAllBtn').addEventListener('click', function() {
+    if (!confirm('确定要【破碎虚空】吗？\n这将无情抹去当前角色所有修为、日记、历史日志以及试炼，一切从头开始！')) return;
+    if (!confirm('最后确认：真的要彻底清除吗？此操作不可逆！')) return;
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem('reality_online_master_save');
+    data = createDefaultData();
+    data.initialized = true;
+    data.streak = { count: 1, lastDate: getTodayString() };
+    save();
+    realityEngine.state = realityEngine.createDefaultState();
+    realityEngine.saveUnifiedState();
+    realityEngine.syncSystemUI();
+    renderAll();
+    showToast('已斩断红尘，因果全消');
+    setTimeout(openNameEditor, 600);
+  });
+
+  /* ══════════════════════════════════════════
+     事件绑定
+  ══════════════════════════════════════════ */
+  $('#heroName').addEventListener('click', openNameEditor);
+  $('#nameConfirm').addEventListener('click', confirmName);
+  $('#nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') confirmName(); });
+  $('#nameEditor').addEventListener('click', function(e) { if (e.target===this) closeOverlay('nameEditor'); });
+
+  $('#xpConfirm').addEventListener('click', confirmXP);
+  $('#xpCancel').addEventListener('click',  () => closeOverlay('xpEditor'));
+  $('#xpEditor').addEventListener('click',  function(e) { if (e.target===this) closeOverlay('xpEditor'); });
+  $('#xpAmount').addEventListener('keydown', e => { if (e.key === 'Enter') confirmXP(); });
+
+  $('#trialEditorConfirm').addEventListener('click', confirmTrialEditor);
+  $('#trialEditorCancel').addEventListener('click',  () => closeOverlay('trialEditor'));
+  $('#trialEditor').addEventListener('click', function(e) { if (e.target===this) closeOverlay('trialEditor'); });
+  $('#trialProgressConfirm').addEventListener('click', confirmTrialProgress);
+  $('#trialProgressCancel').addEventListener('click',  () => closeOverlay('trialProgress'));
+  $('#trialProgress').addEventListener('click', function(e) { if (e.target===this) closeOverlay('trialProgress'); });
+  $('#trialProgressAmount').addEventListener('keydown', e => { if (e.key === 'Enter') confirmTrialProgress(); });
+  $('#addTrialBtn').addEventListener('click', () => openTrialEditor());
+
+  // 今日意图
+  $('#intentDisplay').addEventListener('click', openIntentEditor);
+  $('#intentConfirm').addEventListener('click', confirmIntent);
+  $('#intentCancel').addEventListener('click',  () => closeOverlay('intentEditor'));
+  $('#intentEditor').addEventListener('click',  function(e) { if (e.target===this) closeOverlay('intentEditor'); });
+  $('#intentInput').addEventListener('keydown', e => { if (e.key === 'Enter') confirmIntent(); });
+  $('#intentDoneBtn').addEventListener('click', markIntentDone);
+
+  // 旅行者日记
+  $('#logDiaryBtn').addEventListener('click', openDiaryEditor);
+  $('#diaryConfirm').addEventListener('click', confirmDiary);
+  $('#diaryCancel').addEventListener('click',  () => closeOverlay('diaryEditor'));
+  $('#diaryEditor').addEventListener('click',  function(e) { if (e.target===this) closeOverlay('diaryEditor'); });
+  $('#diaryInput').addEventListener('input', function() {
+    const len = this.value.length;
+    if (len > 500) { this.value = this.value.slice(0,500); }
+    $('#diaryCharCount').textContent = Math.min(len, 500);
+  });
+  $('#diaryMilestone').addEventListener('change', function() {
+    $('#diaryMilestoneNote').style.display = this.checked ? 'block' : 'none';
+  });
+
+  // 周/月回望
+  $('#weekRecapBtn').addEventListener('click',  () => showRecap('week'));
+  $('#monthRecapBtn').addEventListener('click', () => showRecap('month'));
+  $('#recapClose').addEventListener('click',    () => closeOverlay('recapOverlay'));
+  $('#recapOverlay').addEventListener('click',  function(e) { if (e.target===this) closeOverlay('recapOverlay'); });
+
+  // 旅途记忆
+  $('#memoryRefresh').addEventListener('click', function(e) {
+    e.stopPropagation();
+    const entries = getMemoryEntries();
+    if (entries.length > 0) {
+      gsap.to('#memoryBanner', { opacity: 0, y: 5, duration: 0.2, onComplete: () => {
+        showRandomMemory(entries);
+        gsap.to('#memoryBanner', { opacity: 1, y: 0, duration: 0.3 });
+      }});
+    }
+  });
+
+  // 打卡签到
+  $('#signInStatus').addEventListener('click', () => { updateStreak(); renderAll(); showToast('修行道心稳固'); });
+
+  // 属性卡交互
+  $$('.attr-card').forEach(card => {
+    card.addEventListener('click', () => openXPEditor(card.dataset.attr));
+    card.addEventListener('mousemove', e => {
+      const rect = card.getBoundingClientRect();
+      const x = (e.clientX - rect.left) / rect.width - 0.5;
+      const y = (e.clientY - rect.top)  / rect.height - 0.5;
+      card.style.setProperty('--mouse-x', ((e.clientX - rect.left) / rect.width  * 100) + '%');
+      card.style.setProperty('--mouse-y', ((e.clientY - rect.top)  / rect.height * 100) + '%');
+      gsap.to(card, { rotateX: -y*12, rotateY: x*12, scale: 1.04, duration: 0.25, overwrite: 'auto' });
+    });
+    card.addEventListener('mouseleave', () => {
+      gsap.to(card, { rotateX: 0, rotateY: 0, scale: 1, duration: 0.45, overwrite: 'auto' });
+    });
+  });
+
+  $$('.nav-item').forEach(item => item.addEventListener('click', () => switchPage(item.dataset.page)));
+  window.addEventListener('resize', () => { if (chartInstance) chartInstance.resize(); if (heatmapInstance) heatmapInstance.resize(); });
+
+  /* ══════════════════════════════════════════
+     启动
+  ══════════════════════════════════════════ */
+  prevRealm = getRealm(totalXP()).name;
+  if (data.initialized) {
+    const today = getTodayString();
+    if (data.streak && data.streak.lastDate && data.streak.lastDate !== today) {
+      const diff = Math.ceil(Math.abs(new Date(today) - new Date(data.streak.lastDate)) / 86400000);
+      if (diff > 1) { data.streak.count = 0; save(); }
+    }
+  }
+
+  if (!data.initialized) {
+    data.initialized = true;
+    data.streak = { count: 1, lastDate: getTodayString() };
+    save();
+    setTimeout(openNameEditor, 800);
+  }
+
+  renderAll();
+
+  /* ── 启动入场动画 ── */
+  gsap.timeline()
+    .to('.tablet',        { opacity: 1, duration: 0.5 })
+    .fromTo('#brandWrapper', { opacity: 0, y: -10 }, { opacity: 1, y: 0, duration: 0.6 }, '-=0.2')
+    .fromTo('.name',         { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.85 }, '-=0.4')
+    .fromTo('.realm',        { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.6  }, '-=0.55')
+    .fromTo('.profile-stats',{ opacity: 0, y: 6  }, { opacity: 1, y: 0, duration: 0.5  }, '-=0.4')
+    .fromTo('#intentZone',   { opacity: 0, y: 8  }, { opacity: 1, y: 0, duration: 0.5  }, '-=0.35')
+    .fromTo('.divider',      { opacity: 0 },         { opacity: 1, duration: 0.5 }, '-=0.3')
+    .fromTo('.attr-card',    { opacity: 0, x: -28 }, { opacity: 1, x: 0, duration: 0.7, stagger: 0.12 }, '-=0.2')
+    .fromTo('.sigils-section',{ opacity: 0, y: 8  }, { opacity: 1, y: 0, duration: 0.5  }, '-=0.3')
+    .fromTo('.nav-item',     { opacity: 0, y: 8  }, { opacity: 1, y: 0, duration: 0.5, stagger: 0.08 }, '-=0.2');
+
+})();
+</script>
+
+<!-- ══════════════════════════════════════════
+  统一融合引擎 (Unified Reality Online Core)
+═════════════════════════════════════════ -->
+<script>
+/**
+ * ========================================================
+ * 统一架构：Reality Online 核心运行矩阵 (Unified Core Engine)
+ * ========================================================
+ * 规则：杜绝双重状态，深度融合四维属性、单源日志、多节点试炼与无源音效
+ */
+
+// 1. 行为法则映射表（严密对接原系统四维属性：体魄、学识、技艺、联结）
+const REALITY_LAW_LIBRARY = {
+    L1: { id: "L1", name: "深度攻坚学识硬核", xp: 25, stat: "学识", desc: "攻克专业课难点、晦涩概念或硬核知识" },
+    L2: { id: "L2", name: "执行体能/作息淬炼", xp: 20, stat: "体魄", desc: "抗击久坐、力量/有氧训练、拒绝熬夜" },
+    L3: { id: "L3", name: "专业技艺精进打磨", xp: 20, stat: "技艺", desc: "代码重构、工程实践、核心技能熟练度刻意练习" },
+    L4: { id: "L4", name: "红尘羁绊与联结维系", xp: 15, stat: "联结", desc: "跨界交流、人际沟通、战胜社交退缩" }
+};
+
+class RealityOnlineEngine {
+    constructor() {
+        this.storageKey = "reality_online_master_save"; // 全局唯一数据源
+        this.state = this.loadUnifiedState();
+        this.checkInactivityAlert(); // 仅保留提示文案的回归检测
+    }
+
+    // 2. 彻底流线化的单源数据结构
+    loadUnifiedState() {
+        const saved = localStorage.getItem(this.storageKey);
+        if (saved) return JSON.parse(saved);
+
+        // 唯一初始状态（严格对接原系统四维：体魄、学识、技艺、联结）
+        return {
+            stats: { 体魄: 0, 学识: 0, 技艺: 0, 联结: 0 },
+            totalXp: 0,
+            levelTitle: "凡世浮沉",
+            lastActive: Date.now(),
+            history: [], // 全局唯一历史数据库：周回望、月回顾、AI总结共用此源
+            trials: [
+                {
+                    id: "trial_route_switch",
+                    title: "大二之期：道途流转试炼 (转专业里程碑)",
+                    nodes: [
+                        { id: 0, name: "挺过当前应用工程高压期", isCompleted: false },
+                        { id: 1, name: "收集电气自动化修行秘籍与大纲", isCompleted: false },
+                        { id: 2, name: "保持绩点稳健，斩断挂科心魔", isCompleted: false },
+                        { id: 3, name: "递交正式转道申请并顺利通关", isCompleted: false }
+                    ]
+                }
+            ]
+        };
+    }
+
+    saveUnifiedState() {
+        this.state.lastActive = Date.now();
+        localStorage.setItem(this.storageKey, JSON.stringify(this.state));
+        this.syncSystemUI(); // 触发统一的 UI 渲染回调
+    }
+
+    // 3. 回归检测（删除属性衰减扣分，仅保留文字提示）
+    checkInactivityAlert() {
+        const NOW = Date.now();
+        const ONE_DAY = 24 * 60 * 60 * 1000;
+        const daysPassed = Math.floor((NOW - this.state.lastActive) / ONE_DAY);
+
+        if (daysPassed >= 2) {
+            const alertText = `【天道羁绊警示】\n你已有 ${daysPassed} 日未曾登入 Reality Online。\n虽然修为未减，但韶华易逝，请及时斩断心魔，重回现世修行。`;
+            setTimeout(() => alert(alertText), 800);
+        }
+    }
+
+    // 4. 接入原四维系统的法则行为执行
+    executeLibraryLaw(lawId) {
+        const law = REALITY_LAW_LIBRARY[lawId];
+        if (!law) return;
+
+        this.state.stats[law.stat] += law.xp;
+        this.state.totalXp += law.xp;
+
+        // 核心改动：直接推入唯一的全局 history 日志流，供周/月/AI共用
+        this.state.history.push({
+            timestamp: Date.now(),
+            date: new Date().toLocaleDateString(),
+            action: law.name,
+            stat: law.stat,
+            xp: law.xp
+        });
+
+        RealityAudio.play("success");
+        this.checkLevelTitleUpdate();
+        this.saveUnifiedState();
+    }
+
+    // 5. 试炼系统节点级控制
+    completeTrialNode(trialId, nodeId) {
+        const trial = this.state.trials.find(t => t.id === trialId);
+        if (!trial) return;
+        const node = trial.nodes.find(n => n.id === nodeId);
+
+        if (node && !node.isCompleted) {
+            node.isCompleted = true;
+
+            // 奖励直接回馈到原四维中
+            this.state.stats["技艺"] += 30;
+            this.state.stats["体魄"] += 10;
+
+            // 同时记入全局唯一历史流
+            this.state.history.push({
+                timestamp: Date.now(),
+                date: new Date().toLocaleDateString(),
+                action: `突破试炼节点：${node.name}`,
+                stat: "技艺/体魄",
+                xp: 40
+            });
+
+            RealityAudio.play("nodeComplete");
+            this.saveUnifiedState();
+        }
+    }
+
+    // 6. 试炼 CRUD
+    addTrial(title, nodeNames) {
+        const nodes = (nodeNames || []).filter(n => n.trim()).map((name, i) => ({
+            id: i, name: name.trim(), isCompleted: false
+        }));
+        this.state.trials.push({
+            id: "trial_" + Date.now(),
+            title: title,
+            nodes: nodes
+        });
+        this.saveUnifiedState();
+    }
+
+    editTrialTitle(trialId, newTitle) {
+        const trial = this.state.trials.find(t => t.id === trialId);
+        if (trial) { trial.title = newTitle; this.saveUnifiedState(); }
+    }
+
+    deleteTrial(trialId) {
+        this.state.trials = this.state.trials.filter(t => t.id !== trialId);
+        this.saveUnifiedState();
+    }
+
+    addNode(trialId, nodeName) {
+        const trial = this.state.trials.find(t => t.id === trialId);
+        if (trial) {
+            const maxId = trial.nodes.reduce((max, n) => Math.max(max, n.id), -1);
+            trial.nodes.push({ id: maxId + 1, name: nodeName.trim(), isCompleted: false });
+            this.saveUnifiedState();
+        }
+    }
+
+    editNode(trialId, nodeId, newName) {
+        const trial = this.state.trials.find(t => t.id === trialId);
+        if (trial) {
+            const node = trial.nodes.find(n => n.id === nodeId);
+            if (node) { node.name = newName.trim(); this.saveUnifiedState(); }
+        }
+    }
+
+    deleteNode(trialId, nodeId) {
+        const trial = this.state.trials.find(t => t.id === trialId);
+        if (trial) {
+            trial.nodes = trial.nodes.filter(n => n.id !== nodeId);
+            this.saveUnifiedState();
+        }
+    }
+
+    // 7. 单源数据驱动：共享同一份历史数据的 AI 周/月参悟 Prompt 生成
+    generateSharedAIPrompt() {
+        const historyLogs = this.state.history;
+        if (historyLogs.length === 0) {
+            return "现世流转日志空空如也，无法窥探红尘轨迹。";
+        }
+
+        const logContext = historyLogs
+            .slice(-15)
+            .map(item => `[${item.date}] 落实《${item.action}》，精进 [${item.stat}] 维度 +${item.xp}`)
+            .join("\n");
+
+        return `你是一位兼具冷酷理智与关怀的现实修行系统"引导主脑"。请基于体验者在现世沉浮中留下的真实行为轨迹，进行一次250字以内的深度复盘。
+要求：文风严谨并带有一丝RPG修仙宿命感，点评其原系统四维（体魄、学识、技艺、联结）的成长走势，指出其是在对抗阻力还是在向舒适区妥协。
+
+【现世行为轨迹流】：
+${logContext}
+
+【当前主体状态】：
+核心评级: ${this.state.levelTitle}
+四维属性 -> 体魄: ${this.state.stats.体魄}, 学识: ${this.state.stats.学识}, 技艺: ${this.state.stats.技艺}, 联结: ${this.state.stats.联结}`;
+    }
+
+    // 8. 统一的等级判定
+    checkLevelTitleUpdate() {
+        const oldTitle = this.state.levelTitle;
+        if (this.state.totalXp >= 1200 && oldTitle === "凡世浮沉") {
+            this.state.levelTitle = "破障破局";
+            RealityAudio.play("breakthrough");
+            setTimeout(() => alert(`恭喜！你已打破瓶颈，晋升至 【${this.state.levelTitle}】！`), 100);
+        }
+    }
+
+    // 9. 全局单一UI渲染总线
+    syncSystemUI() {
+        if (typeof window.renderRealityOnlineUI === "function") {
+            window.renderRealityOnlineUI(this.state);
+        }
+    }
+}
+
+// ========================================================
+// 统一音效：原生 Web Audio API 无源音效管理器
+// ========================================================
+const RealityAudio = {
+    ctx: null,
+    init() { if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)(); },
+    play(type) {
+        this.init(); if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.connect(gain); gain.connect(this.ctx.destination);
+        const now = this.ctx.currentTime;
+
+        if (type === "success") {
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(523.25, now); osc.frequency.setValueAtTime(659.25, now + 0.08);
+            gain.gain.setValueAtTime(0.2, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+            osc.start(now); osc.stop(now + 0.25);
+        } else if (type === "nodeComplete") {
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(392.00, now); osc.frequency.setValueAtTime(587.33, now + 0.12);
+            gain.gain.setValueAtTime(0.3, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+            osc.start(now); osc.stop(now + 0.4);
+        } else if (type === "breakthrough") {
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(110.00, now); osc.frequency.linearRampToValueAtTime(440.00, now + 0.6);
+            gain.gain.setValueAtTime(0.4, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+            osc.start(now); osc.stop(now + 0.9);
+        }
+    }
+};
+
+// ========================================================
+// 统一 UI 渲染桥接总线
+// 核心引擎在每次执行行为、试炼突破后都会自动调用它
+// ========================================================
+window.renderRealityOnlineUI = function(state) {
+    // 1. 刷新修行页境界与修为概览
+    const levelEl = document.getElementById("level-display");
+    const xpEl = document.getElementById("xp-display");
+    if (levelEl) levelEl.innerText = state.levelTitle;
+    if (xpEl) xpEl.innerText = state.totalXp;
+
+    // 2. 刷新修行页四维属性条
+    for (let stat in state.stats) {
+        const valEl = document.getElementById(`stat-${stat}-value`);
+        const barEl = document.getElementById(`stat-${stat}-bar`);
+        if (valEl) valEl.innerText = state.stats[stat];
+        if (barEl) {
+            const percentage = Math.min(100, (state.stats[stat] / 400) * 100);
+            barEl.style.width = `${percentage}%`;
+        }
+    }
+
+    // 3. 刷新原系统主页四维属性卡（同步 body/knowledge/skill/bond）
+    const attrMap = { 体魄: "body", 学识: "knowledge", 技艺: "skill", 联结: "bond" };
+    document.querySelectorAll(".attr-card").forEach(card => {
+        const key = card.dataset.attr;
+        const statName = Object.keys(attrMap).find(k => attrMap[k] === key);
+        if (statName && state.stats[statName] !== undefined) {
+            const valSpan = card.querySelector(".attr-value");
+            const barFill = card.querySelector(".attr-bar-fill");
+            if (valSpan) valSpan.textContent = state.stats[statName];
+            if (barFill) barFill.style.width = Math.min(state.stats[statName] / 200 * 100, 100) + "%";
+        }
+    });
+
+    // 4. 渲染法则卡片
+    const lawsContainer = document.getElementById("laws-container");
+    if (lawsContainer) {
+        lawsContainer.innerHTML = Object.values(REALITY_LAW_LIBRARY).map(law => `
+            <div class="law-card" onclick="triggerExecuteLaw('${law.id}')">
+                <div class="law-header">
+                    <span class="law-title">${law.name}</span>
+                    <span class="law-badge">${law.stat} +${law.xp}</span>
+                </div>
+                <div class="law-desc">${law.desc}</div>
+            </div>
+        `).join("");
+    }
+
+    // 5. 渲染试炼卡片
+    const trialsContainer = document.getElementById("trials-container");
+    if (trialsContainer) {
+        const trialCards = state.trials.map(trial => {
+            const completedCount = trial.nodes.filter(n => n.isCompleted).length;
+            const totalNodes = trial.nodes.length;
+            const progressPercent = totalNodes > 0 ? (completedCount / totalNodes) * 100 : 0;
+
+            const nodesHtml = trial.nodes.map(node => `
+                <div class="trial-node ${node.isCompleted ? 'node-done' : ''}">
+                    <span class="node-icon">${node.isCompleted ? '●' : '○'}</span>
+                    <span class="node-text">${node.name}</span>
+                    ${!node.isCompleted ?
+                        `<button class="node-btn" onclick="triggerCompleteNode('${trial.id}', ${node.id})">斩断</button>` :
+                        `<span class="node-status">完满</span>`
+                    }
+                    <button class="node-edit-btn" onclick="triggerEditNode('${trial.id}', ${node.id})" title="编辑节点">✎</button>
+                    <button class="node-edit-btn danger" onclick="triggerDeleteNode('${trial.id}', ${node.id})" title="删除节点">✕</button>
+                </div>
+            `).join("");
+
+            return `
+                <div class="trial-card">
+                    <div class="trial-meta">
+                        <h4>${trial.title}</h4>
+                        <span>${completedCount}/${totalNodes}</span>
+                    </div>
+                    <div class="trial-progress-track">
+                        <div class="trial-progress-fill" style="width: ${progressPercent}%"></div>
+                    </div>
+                    <div class="trial-nodes-box">${nodesHtml}</div>
+                    <div class="trial-actions-bar">
+                        <button class="trial-action-btn" onclick="triggerEditTrial('${trial.id}')">编辑名称</button>
+                        <button class="trial-action-btn" onclick="triggerAddNode('${trial.id}')">＋ 添加节点</button>
+                        <button class="trial-action-btn danger" onclick="triggerDeleteTrial('${trial.id}')">删除试炼</button>
+                    </div>
+                </div>
+            `;
+        }).join("");
+
+        trialsContainer.innerHTML = trialCards + `
+            <button class="add-trial-btn" onclick="triggerAddTrial()">＋ 新增试炼</button>
+        `;
+    }
+
+    // 6. 渲染历练流转日志
+    const logContainer = document.getElementById("weekly-log-container");
+    if (logContainer) {
+        if (state.history.length === 0) {
+            logContainer.innerHTML = `<p style="color:var(--text-off);">暂无本周历练印记...</p>`;
+        } else {
+            logContainer.innerHTML = state.history.slice(-6).reverse().map(log => `
+                <div class="log-item">[${log.date}] 运转《${log.action}》，${log.stat} +${log.xp}</div>
+            `).join("");
+        }
+    }
+};
+
+// ========================================================
+// 全局交互函数 (供 HTML onclick 调用)
+// ========================================================
+const realityEngine = new RealityOnlineEngine();
+
+function triggerExecuteLaw(id) { realityEngine.executeLibraryLaw(id); }
+function triggerCompleteNode(tId, nId) { realityEngine.completeTrialNode(tId, nId); }
+function triggerAIPrompt() {
+    const p = realityEngine.generateSharedAIPrompt();
+    const box = document.getElementById("ai-prompt-box");
+    if (box) {
+        box.innerText = p;
+        document.getElementById("ai-panel").style.display = "block";
+    }
+}
+function copyAIPrompt() {
+    const text = document.getElementById("ai-prompt-box").innerText;
+    navigator.clipboard.writeText(text).then(() => alert("天道密语已拓印至剪贴板，请前往大模型参悟！"));
+}
+
+// ── 试炼编辑器 ──
+function openOverlay(id)  { document.getElementById(id).classList.add('show'); }
+function closeOverlay(id) { document.getElementById(id).classList.remove('show'); }
+
+function setCvEditorMode(mode) {
+    document.getElementById('cvTrialEditMode').value = mode;
+    document.getElementById('cvTrialEditId').value = '';
+    document.getElementById('cvTrialNodeEditId').value = '';
+    document.getElementById('cvTrialTitleInput').value = '';
+    document.getElementById('cvTrialNodesInput').value = '';
+    const titleEl = document.getElementById('cvTrialEditorTitle');
+    const nodesEl = document.getElementById('cvTrialNodesInput');
+    const titleInput = document.getElementById('cvTrialTitleInput');
+    switch(mode) {
+        case 'addTrial':
+            if(titleEl) titleEl.textContent = '新增试炼';
+            nodesEl.style.display = 'block';
+            titleInput.placeholder = '试炼名称';
+            break;
+        case 'editTrial':
+            if(titleEl) titleEl.textContent = '编辑试炼名称';
+            nodesEl.style.display = 'none';
+            titleInput.placeholder = '试炼名称';
+            break;
+        case 'addNode':
+            if(titleEl) titleEl.textContent = '添加节点';
+            nodesEl.style.display = 'none';
+            titleInput.placeholder = '节点名称';
+            break;
+        case 'editNode':
+            if(titleEl) titleEl.textContent = '编辑节点名称';
+            nodesEl.style.display = 'none';
+            titleInput.placeholder = '节点名称';
+            break;
+    }
+}
+
+function triggerAddTrial() {
+    setCvEditorMode('addTrial');
+    openOverlay('cvTrialEditor');
+    setTimeout(() => document.getElementById('cvTrialTitleInput').focus(), 50);
+}
+
+function triggerEditTrial(trialId) {
+    setCvEditorMode('editTrial');
+    document.getElementById('cvTrialEditId').value = trialId;
+    const trial = realityEngine.state.trials.find(t => t.id === trialId);
+    if (trial) document.getElementById('cvTrialTitleInput').value = trial.title;
+    openOverlay('cvTrialEditor');
+    setTimeout(() => document.getElementById('cvTrialTitleInput').focus(), 50);
+}
+
+function triggerDeleteTrial(trialId) {
+    const trial = realityEngine.state.trials.find(t => t.id === trialId);
+    if (!trial || !confirm('确定删除整个试炼「' + trial.title + '」吗？此操作不可逆。')) return;
+    realityEngine.deleteTrial(trialId);
+}
+
+function triggerAddNode(trialId) {
+    setCvEditorMode('addNode');
+    document.getElementById('cvTrialEditId').value = trialId;
+    openOverlay('cvTrialEditor');
+    setTimeout(() => document.getElementById('cvTrialTitleInput').focus(), 50);
+}
+
+function triggerEditNode(trialId, nodeId) {
+    setCvEditorMode('editNode');
+    document.getElementById('cvTrialEditId').value = trialId;
+    document.getElementById('cvTrialNodeEditId').value = nodeId;
+    const trial = realityEngine.state.trials.find(t => t.id === trialId);
+    if (trial) {
+        const node = trial.nodes.find(n => n.id === nodeId);
+        if (node) document.getElementById('cvTrialTitleInput').value = node.name;
+    }
+    openOverlay('cvTrialEditor');
+    setTimeout(() => document.getElementById('cvTrialTitleInput').focus(), 50);
+}
+
+function triggerDeleteNode(trialId, nodeId) {
+    const trial = realityEngine.state.trials.find(t => t.id === trialId);
+    if (!trial) return;
+    const node = trial.nodes.find(n => n.id === nodeId);
+    if (!node || !confirm('确定删除节点「' + node.name + '」吗？')) return;
+    realityEngine.deleteNode(trialId, nodeId);
+}
+
+function confirmCvTrialEditor() {
+    const mode = document.getElementById('cvTrialEditMode').value;
+    const trialId = document.getElementById('cvTrialEditId').value;
+    const nodeId = parseInt(document.getElementById('cvTrialNodeEditId').value);
+    const titleVal = document.getElementById('cvTrialTitleInput').value.trim();
+    const nodesVal = document.getElementById('cvTrialNodesInput').value.trim();
+
+    switch(mode) {
+        case 'addTrial':
+            if (!titleVal) { alert('请输入试炼名称'); return; }
+            const nodeNames = nodesVal ? nodesVal.split('\n').filter(n => n.trim()) : [];
+            realityEngine.addTrial(titleVal, nodeNames);
+            break;
+        case 'editTrial':
+            if (!titleVal || !trialId) return;
+            realityEngine.editTrialTitle(trialId, titleVal);
+            break;
+        case 'addNode':
+            if (!titleVal || !trialId) { alert('请输入节点名称'); return; }
+            realityEngine.addNode(trialId, titleVal);
+            break;
+        case 'editNode':
+            if (!titleVal || !trialId || isNaN(nodeId)) return;
+            realityEngine.editNode(trialId, nodeId, titleVal);
+            break;
+    }
+    closeOverlay('cvTrialEditor');
+}
+
+// ── 事件绑定与启动 ──
+document.addEventListener("click", () => RealityAudio.init(), { once: true });
+
+document.getElementById('cvTrialEditorConfirm').addEventListener('click', confirmCvTrialEditor);
+document.getElementById('cvTrialEditorCancel').addEventListener('click', () => closeOverlay('cvTrialEditor'));
+document.getElementById('cvTrialEditor').addEventListener('click', function(e) {
+    if (e.target === this) closeOverlay('cvTrialEditor');
+});
+document.getElementById('cvTrialTitleInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') confirmCvTrialEditor();
+});
+
+// 初始渲染
+window.renderRealityOnlineUI(realityEngine.state);
+</script>
+</body>
+</html>
